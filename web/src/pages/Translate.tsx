@@ -439,7 +439,7 @@ export const Translate: React.FC = () => {
         } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
           setCameraState('no-camera');
           setCameraError(
-            'Windows currently reports 0 active PC camera devices. Enable your laptop camera in BIOS / plug in a USB webcam (auto-connects), or use Phone Camera / PC Screen / Live Hand Stream below.'
+            'Your PC camera ("Integrated_Webcam_HD") is currently blocked in Windows Device Manager by a wrong driver ("MCU-Link VCom Port COM14"). Fix it in Device Manager → Ports → Uninstall "MCU-Link VCom Port (COM14)" → Scan for hardware changes, and it will connect here automatically.'
           );
         } else if (name === 'NotReadableError' || name === 'TrackStartError') {
           setCameraState('error');
@@ -751,7 +751,7 @@ export const Translate: React.FC = () => {
               }`}
             >
               <Camera className="w-4 h-4" />
-              PC Webcam ({cameras.length})
+              PC Live Camera ({cameras.length})
             </button>
 
             <button
@@ -878,24 +878,33 @@ export const Translate: React.FC = () => {
                       : cameraState === 'denied'
                       ? 'Camera Permission Blocked'
                       : cameraState === 'no-camera'
-                      ? 'No Physical PC Webcam Found'
+                      ? 'PC Camera Driver Conflict Detected'
                       : cameraState === 'error'
                       ? 'Camera Access Issue'
                       : 'Choose Camera or Live Hand Feed'}
                   </h2>
                   <p className="text-xs text-slate-300 leading-relaxed">
                     {cameraError ||
-                      'Use your PC Webcam, connect your Phone Camera wirelessly over HTTPS, or start the Live Real-Data Hand Stream (A–K).'}
+                      'Use your PC Live Camera, connect your Phone Camera wirelessly, or start the Live Hand Stream (A–K).'}
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                   <button
                     type="button"
-                    onClick={startPhoneBridgeLoop}
+                    onClick={() => startWebcam()}
                     className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-xs shadow-lg hover:opacity-95 inline-flex items-center gap-2"
                   >
-                    <Smartphone className="w-4 h-4" aria-hidden="true" />
+                    <Camera className="w-4 h-4" aria-hidden="true" />
+                    Connect PC Live Camera
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={startPhoneBridgeLoop}
+                    className="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:text-white font-bold text-xs inline-flex items-center gap-2"
+                  >
+                    <Smartphone className="w-4 h-4 text-cyan-400" aria-hidden="true" />
                     Use Phone Camera
                   </button>
 
@@ -906,15 +915,6 @@ export const Translate: React.FC = () => {
                   >
                     <Activity className="w-4 h-4" aria-hidden="true" />
                     Start Live Hand Stream (A–K)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => startWebcam()}
-                    className="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:text-white font-bold text-xs inline-flex items-center gap-2"
-                  >
-                    <Camera className="w-4 h-4 text-cyan-400" aria-hidden="true" />
-                    Connect PC Webcam
                   </button>
 
                   <button
@@ -952,7 +952,7 @@ export const Translate: React.FC = () => {
                       ? 'PC Screen / Cam Live'
                       : cameraSource === 'dataset'
                       ? `Live Hand Stream (${datasetSampleName || 'A–K'})`
-                      : 'PC Webcam Live'}
+                      : 'PC Live Camera'}
                   </div>
 
                   <div

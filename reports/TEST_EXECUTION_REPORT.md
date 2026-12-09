@@ -1,7 +1,7 @@
 # Automated Test Execution Report
 
 - **Project:** Secure E-Commerce Application with Ethical Hacking-Based Web Security Assessment
-- **Run Timestamp (UTC):** 2026-12-09T17:34:03.954Z
+- **Run Timestamp (UTC):** 2026-12-09T18:12:13.897Z
 - **Exit Code:** 0
 - **Test Suite:** `tests/security.test.js`
 - **Excel Workbook:** [test_execution_report.xlsx](./test_execution_report.xlsx)
@@ -11,16 +11,16 @@
 
 ```text
 ▶ Secure E-Commerce Application — Functional & Defensive Security Tests
-  ✔ sets hardened security headers and omits X-Powered-By (67.8191ms)
-  ✔ prevents privilege escalation during registration and sets HttpOnly SameSite cookies (220.0049ms)
-  ✔ enforces CSRF validation on authenticated state-changing requests (149.9911ms)
-  ✔ completes Module 1 cart & simulated checkout while computing prices server-side (268.0679ms)
-  ✔ enforces RBAC on admin endpoints and sanitizes operator-shaped input (334.9359ms)
-  ✔ temporarily locks account after 5 consecutive failed logins (865.3765ms)
-  ✔ serves Security Dashboard assessment data, wishlist CRUD, sorting, and admin overview (283.6724ms)
-  ✔ validates current password before allowing password change (667.837ms)
-  ✔ allows downloading generated Excel, CSV, and Markdown test reports safely (26.9638ms)
-✔ Secure E-Commerce Application — Functional & Defensive Security Tests (3429.2075ms)
+  ✔ sets hardened security headers and omits X-Powered-By (94.1724ms)
+  ✔ prevents privilege escalation during registration and sets HttpOnly SameSite cookies (229.2586ms)
+  ✔ enforces CSRF validation on authenticated state-changing requests (123.165ms)
+  ✔ completes Module 1 cart & simulated checkout while computing prices server-side (240.8092ms)
+  ✔ enforces RBAC on admin endpoints and sanitizes operator-shaped input (220.1755ms)
+  ✔ temporarily locks account after 5 consecutive failed logins (647.8567ms)
+  ✔ serves Security Dashboard assessment data, wishlist CRUD, sorting, and admin overview (225.7604ms)
+  ✔ validates current password before allowing password change (587.7902ms)
+  ✔ allows downloading generated Excel, CSV, and Markdown test reports safely (25.8962ms)
+✔ Secure E-Commerce Application — Functional & Defensive Security Tests (2876.3412ms)
 ℹ tests 9
 ℹ suites 1
 ℹ pass 9
@@ -28,5 +28,5 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 6601.9027
+ℹ duration_ms 5509.4252
 ```

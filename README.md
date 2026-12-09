@@ -36,6 +36,7 @@ MONGO_URI=mongodb://127.0.0.1:27017/secure_ecommerce
 ```
 
 ### 3. Run the application
+Double-click `start-app.bat` (opens `http://localhost:3000` automatically), or run:
 ```bash
 npm start
 ```

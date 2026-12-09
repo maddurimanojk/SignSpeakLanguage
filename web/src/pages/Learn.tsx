@@ -11,6 +11,9 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Trophy,
+  Flame,
+  RotateCcw,
 } from 'lucide-react';
 import { ISL_CURRICULUM } from '../data/islCurriculum';
 import { useAuth } from '../context/AuthContext';
@@ -30,6 +33,18 @@ export const Learn: React.FC = () => {
     }
   });
   const [sessionIndex, setSessionIndex] = useState<number | null>(null);
+  const [challengeStreak, setChallengeStreak] = useState<number>(() => {
+    try {
+      return parseInt(localStorage.getItem('signspeak_challenge_streak') || '0', 10) || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [quizDeck, setQuizDeck] = useState<{ target: ISLSignItem; options: string[] }[] | null>(null);
+  const [quizIndex, setQuizIndex] = useState<number>(0);
+  const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const [quizScore, setQuizScore] = useState<number>(0);
+  const [quizFinished, setQuizFinished] = useState<boolean>(false);
 
   useEffect(() => {
     localStorage.setItem('signspeak_learned_signs', JSON.stringify(learnedIds));
@@ -77,6 +92,54 @@ export const Learn: React.FC = () => {
     setLearnedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
+  const startDailyChallenge = () => {
+    const pool = filteredSigns.length >= 4 ? filteredSigns : ISL_CURRICULUM;
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    const chosen = shuffled.slice(0, Math.min(5, shuffled.length));
+    const deck = chosen.map((target) => {
+      const distractors = ISL_CURRICULUM.filter((s) => s.id !== target.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map((s) => s.name);
+      const options = [target.name, ...distractors].sort(() => Math.random() - 0.5);
+      return { target, options };
+    });
+    setSessionIndex(null);
+    setQuizDeck(deck);
+    setQuizIndex(0);
+    setSelectedOption(null);
+    setQuizScore(0);
+    setQuizFinished(false);
+  };
+
+  const handleAnswerQuiz = (option: string) => {
+    if (!quizDeck || selectedOption !== null) return;
+    const current = quizDeck[quizIndex];
+    setSelectedOption(option);
+    if (option === current.target.name) {
+      setQuizScore((prev) => prev + 1);
+      speakSign(current.target.name);
+      if (!learnedIds.includes(current.target.id)) {
+        setLearnedIds((prev) => [...prev, current.target.id]);
+      }
+    }
+  };
+
+  const handleNextQuizQuestion = () => {
+    if (!quizDeck) return;
+    if (quizIndex + 1 >= quizDeck.length) {
+      setQuizFinished(true);
+      if (quizScore >= Math.ceil(quizDeck.length * 0.6)) {
+        const nextStreak = challengeStreak + 1;
+        setChallengeStreak(nextStreak);
+        localStorage.setItem('signspeak_challenge_streak', String(nextStreak));
+      }
+    } else {
+      setQuizIndex((prev) => prev + 1);
+      setSelectedOption(null);
+    }
+  };
+
   const activeSessionSign: ISLSignItem | null =
     sessionIndex !== null && filteredSigns.length > 0
       ? filteredSigns[Math.min(sessionIndex, filteredSigns.length - 1)]
@@ -117,18 +180,156 @@ export const Learn: React.FC = () => {
                 style={{ width: `${progressPct}%` }}
               />
             </div>
-            <button
-              type="button"
-              onClick={() => setSessionIndex(0)}
-              disabled={filteredSigns.length === 0}
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-extrabold flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50"
-            >
-              <Play className="w-3.5 h-3.5" aria-hidden="true" />
-              Start Guided Learning Session
-            </button>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setQuizDeck(null);
+                  setSessionIndex(0);
+                }}
+                disabled={filteredSigns.length === 0}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-extrabold flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50"
+              >
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                Start Guided Learning Session
+              </button>
+              <button
+                type="button"
+                onClick={startDailyChallenge}
+                className="w-full py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-2 hover:bg-amber-500/25"
+              >
+                <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
+                Daily 5-Sign Challenge ({challengeStreak} Streak <Flame className="w-3.5 h-3.5 text-orange-400 inline" />)
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Daily 5-Sign Visual Hand Challenge */}
+      {quizDeck && (
+        <div
+          role="region"
+          aria-label="Daily 5-Sign Challenge Quiz"
+          className="glass-panel p-6 sm:p-8 rounded-3xl border border-amber-500/40 bg-slate-900/95 space-y-5 shadow-2xl"
+        >
+          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-extrabold inline-flex items-center gap-1.5">
+                <Trophy className="w-3.5 h-3.5" />
+                Daily Challenge • {quizFinished ? 'Completed' : `Question ${quizIndex + 1} of ${quizDeck.length}`}
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-slate-800 text-cyan-300 text-xs font-bold">
+                Score: {quizScore} / {quizDeck.length}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setQuizDeck(null)}
+              aria-label="Close daily challenge"
+              className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {quizFinished ? (
+            <div className="text-center space-y-4 py-6">
+              <Trophy className="w-12 h-12 text-amber-400 mx-auto" />
+              <h2 className="text-2xl font-black text-white">
+                Challenge Complete: {quizScore} / {quizDeck.length} Correct
+              </h2>
+              <p className="text-sm text-slate-300 max-w-md mx-auto">
+                {quizScore >= Math.ceil(quizDeck.length * 0.6)
+                  ? `Great work! Your learning streak is now ${challengeStreak}. Correctly identified signs have been marked as mastered.`
+                  : 'Keep practicing! Score at least 3/5 to extend your daily challenge streak.'}
+              </p>
+              <div className="flex justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={startDailyChallenge}
+                  className="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 hover:bg-amber-400"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Play Another 5-Sign Round
+                </button>
+              </div>
+            </div>
+          ) : (
+            (() => {
+              const currentQ = quizDeck[quizIndex];
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                  <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+                    <HandSignDiagram sign={currentQ.target} />
+                    <p className="text-xs text-cyan-300 font-semibold leading-relaxed">
+                      Hint: {currentQ.target.gestureHint}
+                    </p>
+                    <span className="text-[11px] text-slate-400 block">
+                      Category: {currentQ.target.category} • Meaning clue: {currentQ.target.description}
+                    </span>
+                  </div>
+
+                  <div className="space-y-4">
+                    <h3 className="text-xl font-black text-white">
+                      Which ISL sign matches this hand posture?
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {currentQ.options.map((option) => {
+                        const isPicked = selectedOption === option;
+                        const isAnswer = option === currentQ.target.name;
+                        let btnClass = 'bg-slate-950 border-slate-800 text-white hover:border-cyan-500/50';
+                        if (selectedOption !== null) {
+                          if (isAnswer) {
+                            btnClass = 'bg-emerald-500/20 border-emerald-500 text-emerald-300';
+                          } else if (isPicked) {
+                            btnClass = 'bg-rose-500/20 border-rose-500 text-rose-300';
+                          } else {
+                            btnClass = 'bg-slate-950 border-slate-800 text-slate-500';
+                          }
+                        }
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            disabled={selectedOption !== null}
+                            onClick={() => handleAnswerQuiz(option)}
+                            className={`p-3.5 rounded-2xl border text-left font-extrabold text-sm transition-all ${btnClass}`}
+                          >
+                            {option}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {selectedOption !== null && (
+                      <div className="flex items-center justify-between pt-2">
+                        <span
+                          className={`text-xs font-extrabold ${
+                            selectedOption === currentQ.target.name ? 'text-emerald-400' : 'text-amber-300'
+                          }`}
+                        >
+                          {selectedOption === currentQ.target.name
+                            ? 'Correct! Added to your mastered signs.'
+                            : `Answer: ${currentQ.target.name}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleNextQuizQuestion}
+                          className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-black inline-flex items-center gap-1"
+                        >
+                          {quizIndex + 1 >= quizDeck.length ? 'Finish Challenge' : 'Next Sign'}
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()
+          )}
+        </div>
+      )}
 
       {/* Guided Interactive Practice Session Card */}
       {activeSessionSign && (

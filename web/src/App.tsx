@@ -17,6 +17,7 @@ import { Research } from './pages/Research';
 import { About } from './pages/About';
 import { Settings } from './pages/Settings';
 import { MobileCamera } from './pages/MobileCamera';
+import { LifeHub } from './pages/LifeHub';
 
 // Homepage Components
 import { Hero } from './components/Hero';
@@ -76,6 +77,7 @@ export const App: React.FC = () => {
               <Route path="/history" element={<History />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/camera" element={<MobileCamera />} />
+              <Route path="/life-hub" element={<LifeHub />} />
             </Routes>
           </main>
 

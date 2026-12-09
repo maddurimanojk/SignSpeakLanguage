@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, Clock, BookOpen, BarChart3, Settings, ShieldCheck, Sparkles, User, Award, ArrowUpRight, Activity } from 'lucide-react';
+import { Camera, Clock, BookOpen, BarChart3, Settings, ShieldCheck, Sparkles, User, Award, ArrowUpRight, Activity, HeartPulse } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchBackendHealth, isInternetOnline } from '../services/api';
 import { BackendHealthResponse } from '../types';
@@ -119,7 +119,7 @@ export const Dashboard: React.FC = () => {
       {/* Quick Navigation Cards */}
       <div>
         <h2 className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-4">QUICK ACCESS PORTAL</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
           
           <Link to="/translate" className="glass-panel p-6 rounded-3xl border border-slate-800 hover:border-cyan-500/50 transition-all group">
             <div className="w-10 h-10 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
@@ -127,6 +127,14 @@ export const Dashboard: React.FC = () => {
             </div>
             <h3 className="text-base font-extrabold text-white group-hover:text-cyan-400 transition-colors">Live Translation</h3>
             <p className="text-xs text-slate-400 mt-1">Open camera viewport and start live sign-to-speech conversion.</p>
+          </Link>
+
+          <Link to="/life-hub" className="glass-panel p-6 rounded-3xl border border-rose-500/30 hover:border-rose-400/60 transition-all group">
+            <div className="w-10 h-10 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <HeartPulse className="w-5 h-5" />
+            </div>
+            <h3 className="text-base font-extrabold text-white group-hover:text-rose-400 transition-colors">Life &amp; SOS Hub</h3>
+            <p className="text-xs text-slate-400 mt-1">1-Tap SOS alert, Quick AAC board, Medical ID, and two-way voice captions.</p>
           </Link>
 
           <Link to="/learn" className="glass-panel p-6 rounded-3xl border border-slate-800 hover:border-blue-500/50 transition-all group">

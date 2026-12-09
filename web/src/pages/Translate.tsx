@@ -22,6 +22,11 @@ import {
   Copy,
   Check,
   Monitor,
+  Maximize2,
+  Mic,
+  MicOff,
+  MessageSquare,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -74,6 +79,11 @@ export const Translate: React.FC = () => {
   const [sentenceWords, setSentenceWords] = useState<string[]>([]);
   const [savedSuccessMessage, setSavedSuccessMessage] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<string>('');
+  const [fullscreenSentenceModal, setFullscreenSentenceModal] = useState<boolean>(false);
+  const [isListeningReply, setIsListeningReply] = useState<boolean>(false);
+  const [listenerReplies, setListenerReplies] = useState<string[]>([]);
+  const [replyDraft, setReplyDraft] = useState<string>('');
+  const speechRecognitionRef = useRef<any>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -95,6 +105,55 @@ export const Translate: React.FC = () => {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  useEffect(() => {
+    return () => {
+      if (speechRecognitionRef.current) {
+        try {
+          speechRecognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  const toggleListenerMic = () => {
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).SpeechRecognition ||
+      (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).webkitSpeechRecognition;
+
+    if (isListeningReply) {
+      try {
+        speechRecognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      setIsListeningReply(false);
+      return;
+    }
+
+    if (!SpeechRec) {
+      setAnnouncement('Voice captions require Chrome or Edge; use the typed reply box below.');
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event: any) => {
+      const spoken = event?.results?.[0]?.[0]?.transcript?.trim();
+      if (spoken) {
+        setListenerReplies((prev) => [spoken, ...prev].slice(0, 6));
+      }
+    };
+    recognition.onerror = () => setIsListeningReply(false);
+    recognition.onend = () => setIsListeningReply(false);
+    speechRecognitionRef.current = recognition;
+    setIsListeningReply(true);
+    recognition.start();
+  };
 
   const activePublicUrl = (backendInfo?.public_url || ONLINE_BACKEND_URL).replace(/\/+$/, '');
   const phoneCameraUrl = `${activePublicUrl}/camera`;
@@ -1182,6 +1241,16 @@ export const Translate: React.FC = () => {
 
               <button
                 type="button"
+                onClick={() => setFullscreenSentenceModal(true)}
+                disabled={sentenceWords.length === 0}
+                className="w-full py-3.5 rounded-2xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-extrabold text-sm hover:bg-cyan-500/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                <Maximize2 className="w-4 h-4" aria-hidden="true" />
+                Show Big Text Card to Listener
+              </button>
+
+              <button
+                type="button"
                 onClick={handleSaveToHistory}
                 disabled={sentenceWords.length === 0}
                 className="w-full py-3.5 rounded-2xl bg-slate-800 border border-slate-700 text-white font-extrabold text-sm hover:bg-slate-700 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
@@ -1199,6 +1268,74 @@ export const Translate: React.FC = () => {
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Two-Way Listener Reply Box */}
+          <div className="glass-panel p-5 rounded-3xl border border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                <h3 className="text-sm font-extrabold text-white">Listener Reply (Voice → Text)</h3>
+              </div>
+              <button
+                type="button"
+                onClick={toggleListenerMic}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 ${
+                  isListeningReply
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30'
+                }`}
+              >
+                {isListeningReply ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                {isListeningReply ? 'Stop Mic' : 'Listen'}
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const cleaned = replyDraft.trim();
+                if (!cleaned) return;
+                setListenerReplies((prev) => [cleaned, ...prev].slice(0, 6));
+                setReplyDraft('');
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={replyDraft}
+                onChange={(e) => setReplyDraft(e.target.value)}
+                placeholder="Or let listener type reply here..."
+                className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:outline-none focus:border-emerald-500"
+              />
+              <button
+                type="submit"
+                className="px-3 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-200 hover:bg-slate-700"
+              >
+                Show
+              </button>
+            </form>
+
+            {listenerReplies.length > 0 ? (
+              <div className="space-y-2 max-h-36 overflow-y-auto">
+                {listenerReplies.map((reply, idx) => (
+                  <div
+                    key={idx}
+                    className={`p-2.5 rounded-xl border text-sm font-bold ${
+                      idx === 0
+                        ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-200'
+                        : 'bg-slate-950 border-slate-800 text-slate-300 text-xs'
+                    }`}
+                  >
+                    {reply}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400">
+                Let the other person speak or type back so both sides stay in conversation.
+              </p>
+            )}
           </div>
 
           {!backendAvailable && (
@@ -1221,6 +1358,38 @@ export const Translate: React.FC = () => {
           )}
         </div>
       </div>
+
+      {fullscreenSentenceModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fullscreen Translated Sign Message"
+          className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex flex-col items-center justify-center p-6 text-center"
+        >
+          <button
+            type="button"
+            onClick={() => setFullscreenSentenceModal(false)}
+            aria-label="Close fullscreen message"
+            className="absolute top-6 right-6 p-3 rounded-2xl bg-slate-800 text-white hover:bg-slate-700"
+          >
+            <X className="w-6 h-6" />
+          </button>
+          <span className="text-xs font-bold uppercase tracking-widest text-cyan-400 mb-4">
+            SignSpeak Translated Message
+          </span>
+          <p className="text-4xl sm:text-6xl lg:text-7xl font-black text-white max-w-5xl leading-tight break-words">
+            {sentenceWords.join(' ')}
+          </p>
+          <button
+            type="button"
+            onClick={() => speakText(sentenceWords.join(' '))}
+            className="mt-8 px-8 py-4 rounded-2xl bg-cyan-500 text-slate-950 font-black text-lg inline-flex items-center gap-3"
+          >
+            <Volume2 className="w-6 h-6" />
+            Speak Aloud
+          </button>
+        </div>
+      )}
     </div>
   );
 };

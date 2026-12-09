@@ -29,6 +29,7 @@ export const Navbar: React.FC = () => {
   const navLinks = [
     { name: 'Home', path: '/' },
     { name: 'Translate', path: '/translate' },
+    { name: 'Life & SOS', path: '/life-hub' },
     { name: 'Learn', path: '/learn' },
     { name: 'History', path: '/history' },
     { name: 'Dashboard', path: '/dashboard' },

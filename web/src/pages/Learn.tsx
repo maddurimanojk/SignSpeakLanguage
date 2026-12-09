@@ -15,6 +15,7 @@ import {
 import { ISL_CURRICULUM } from '../data/islCurriculum';
 import { useAuth } from '../context/AuthContext';
 import { ISLSignItem } from '../types';
+import { HandSignDiagram } from '../components/HandSignDiagram';
 
 export const Learn: React.FC = () => {
   const { settings } = useAuth();
@@ -165,6 +166,8 @@ export const Learn: React.FC = () => {
             </div>
 
             <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
+              <HandSignDiagram sign={activeSessionSign} />
+
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-400 block mb-1">
                   Gesture Posture Instructions
@@ -318,11 +321,13 @@ export const Learn: React.FC = () => {
               </div>
 
               <div className="pt-4 border-t border-slate-800/80 space-y-3">
+                <HandSignDiagram sign={sign} compact />
+
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
                     Gesture Posture Hint
                   </span>
-                  <p className="text-xs text-slate-300 font-medium bg-slate-950 p-3 rounded-xl border border-slate-800">
+                  <p className="text-xs text-slate-300 font-medium bg-slate-950 p-3 rounded-xl border border-slate-800 leading-relaxed">
                     👉 {sign.gestureHint}
                   </p>
                 </div>

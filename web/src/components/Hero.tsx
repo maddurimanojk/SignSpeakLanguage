@@ -1,5 +1,6 @@
 import React from 'react';
-import { ArrowRight, Activity, Cpu, Volume2, ShieldCheck, Video } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Activity, Cpu, Volume2, Video } from 'lucide-react';
 
 export const Hero: React.FC = () => {
   return (
@@ -39,20 +40,20 @@ export const Hero: React.FC = () => {
 
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
-              <a
-                href="#demo"
+              <Link
+                to="/translate"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-base shadow-xl shadow-primary/25 hover:shadow-primary/40 hover:scale-[1.02] transition-all"
               >
-                Try Live Translation
-                <ArrowRight className="w-5 h-5" />
-              </a>
+                Open Live Camera Translator
+                <ArrowRight className="w-5 h-5" aria-hidden="true" />
+              </Link>
 
-              <a
-                href="#research"
+              <Link
+                to="/settings"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl glass-panel text-slate-200 hover:text-white font-semibold text-base border border-slate-700 hover:border-slate-500 transition-all hover:bg-slate-800/80"
               >
-                Explore the Research
-              </a>
+                Online & Accessibility Setup
+              </Link>
             </div>
 
             {/* Micro Feature Ticker */}

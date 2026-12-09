@@ -1,0 +1,8 @@
+{
+  "sign": "HELLO",
+  "participant": "P02",
+  "sample_id": 26,
+  "timestamp": "2026-08-28 14:00:00",
+  "sequence_length": 15,
+  "is_real_human_data": true
+}

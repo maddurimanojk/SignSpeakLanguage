@@ -24,6 +24,9 @@ export interface PredictionResponse {
   is_valid: boolean;
   inference_mode: string;
   all_probabilities?: Record<string, number>;
+  landmarks?: number[][];
+  hand_detected?: boolean;
+  message?: string;
 }
 
 export interface TranslationRecord {
@@ -41,6 +44,7 @@ export interface BackendHealthResponse {
   status: string;
   service: string;
   version: string;
+  model_loaded?: boolean;
   inference_mode: string;
   model_name: string;
   classes_count: number;
@@ -48,11 +52,20 @@ export interface BackendHealthResponse {
   supported_signs: string[];
 }
 
+export type ConnectionMode = 'localhost' | 'online' | 'custom';
+export type TextScale = 'normal' | 'large' | 'xlarge';
+
 export interface UserSettings {
   speechRate: number;
   speechPitch: number;
   speechVolume: number;
+  speechVoiceURI?: string;
   confidenceThreshold: number;
   backendUrl: string;
+  connectionMode: ConnectionMode;
   autoSpeak: boolean;
+  highContrast: boolean;
+  textScale: TextScale;
+  reduceMotion: boolean;
+  screenReaderAnnouncements: boolean;
 }

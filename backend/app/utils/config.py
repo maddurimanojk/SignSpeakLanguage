@@ -4,20 +4,29 @@ class Settings:
     PROJECT_NAME: str = "SignSpeak AI Backend"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
-    
+
     # Environment & Production settings
-    ENV: str = os.getenv("ENV", "production")
-    DEMO_MODE: bool = os.getenv("DEMO_MODE", "false").lower() == "true"
-    ALLOWED_ORIGINS: list = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:8081,https://signspeak-ai.vercel.app,https://signspeak-ai.com").split(",") if o.strip()]
-    
+    ENV: str = os.getenv("ENV", "development")
+    ALLOWED_ORIGINS: list = [
+        o.strip()
+        for o in os.getenv(
+            "ALLOWED_ORIGINS",
+            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8081,https://signspeak-ai.vercel.app,https://signspeak-ai.com",
+        ).split(",")
+        if o.strip()
+    ]
+
     # Model configurations
     MODEL_PATH: str = os.getenv("MODEL_PATH", "backend/app/models/isl_external_model.keras")
     MODEL_10_PATH: str = os.getenv("MODEL_10_PATH", "backend/app/models/isl_sign_model_10.keras")
     MODEL_27_PATH: str = os.getenv("MODEL_27_PATH", "backend/app/models/isl_sign_model.keras")
-    
-    CONFIDENCE_THRESHOLD: float = float(os.getenv("CONFIDENCE_THRESHOLD", "0.75"))
-    
-    # Core 10-Sign Target Vocabulary for Phase 4 Real Human Model
+
+    CONFIDENCE_THRESHOLD: float = float(os.getenv("CONFIDENCE_THRESHOLD", "0.70"))
+
+    # External Benchmark Alphabet Vocabulary (11 classes: A-K)
+    SIGNS_EXTERNAL = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"]
+
+    # Core 10-Sign Target Vocabulary
     SIGNS_10 = [
         "HELLO", "THANK YOU", "YES", "NO", "PLEASE",
         "SORRY", "HELP", "WATER", "FOOD", "STOP"

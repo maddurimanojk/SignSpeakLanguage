@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, TranslationRecord, UserSettings } from '../types';
 import { supabase, isSupabaseConfigured } from '../services/supabase';
+import { setBackendUrl, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL, isLocalBackendUrl } from '../services/api';
 
 interface AuthContextType {
   user: User | null;
@@ -18,13 +19,21 @@ interface AuthContextType {
   clearUserHistory: () => Promise<void>;
 }
 
+const defaultBackendUrl = import.meta.env.VITE_API_URL || LOCALHOST_BACKEND_URL;
+
 const defaultSettings: UserSettings = {
   speechRate: 1.0,
   speechPitch: 1.0,
   speechVolume: 1.0,
-  confidenceThreshold: 0.75,
-  backendUrl: import.meta.env.VITE_API_URL || 'https://signspeak-ai-api.onrender.com',
-  autoSpeak: false,
+  speechVoiceURI: '',
+  confidenceThreshold: 0.70,
+  backendUrl: defaultBackendUrl,
+  connectionMode: isLocalBackendUrl(defaultBackendUrl) ? 'localhost' : 'online',
+  autoSpeak: true,
+  highContrast: false,
+  textScale: 'normal',
+  reduceMotion: false,
+  screenReaderAnnouncements: true,
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -39,7 +48,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const savedSettings = localStorage.getItem('signspeak_user_settings');
     if (savedSettings) {
       try {
-        setSettings({ ...defaultSettings, ...JSON.parse(savedSettings) });
+        const parsed = JSON.parse(savedSettings);
+        const merged = { ...defaultSettings, ...parsed };
+        setSettings(merged);
+        if (merged.backendUrl) {
+          setBackendUrl(merged.backendUrl);
+        }
       } catch (e) {}
     }
 
@@ -55,6 +69,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           };
           setUser(u);
           loadSupabaseHistory(u.id);
+        } else {
+          loadLocalHistory('local_guest');
         }
         setIsLoading(false);
       });
@@ -71,7 +87,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           loadSupabaseHistory(u.id);
         } else {
           setUser(null);
-          setUserHistory([]);
+          loadLocalHistory('local_guest');
         }
         setIsLoading(false);
       });
@@ -87,11 +103,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           loadLocalHistory(parsed.id);
         } catch (e) {
           localStorage.removeItem('signspeak_session_user');
+          loadLocalHistory('local_guest');
         }
+      } else {
+        loadLocalHistory('local_guest');
       }
       setIsLoading(false);
     }
   }, []);
+
+  // Apply global accessibility preferences to <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('high-contrast', Boolean(settings.highContrast));
+    root.classList.toggle('reduce-motion', Boolean(settings.reduceMotion));
+    root.classList.toggle('text-large', settings.textScale === 'large');
+    root.classList.toggle('text-xlarge', settings.textScale === 'xlarge');
+  }, [settings.highContrast, settings.reduceMotion, settings.textScale]);
 
   const loadSupabaseHistory = async (userId: string) => {
     if (!supabase) return;
@@ -268,16 +296,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateSettings = (newSettings: Partial<UserSettings>) => {
     const updated = { ...settings, ...newSettings };
+    if (newSettings.connectionMode === 'localhost' && !newSettings.backendUrl) {
+      updated.backendUrl = LOCALHOST_BACKEND_URL;
+    } else if (newSettings.connectionMode === 'online' && !newSettings.backendUrl) {
+      updated.backendUrl = ONLINE_BACKEND_URL;
+    }
+    if (updated.backendUrl) {
+      setBackendUrl(updated.backendUrl);
+    }
     setSettings(updated);
     localStorage.setItem('signspeak_user_settings', JSON.stringify(updated));
   };
 
   const addTranslationRecord = async (record: Omit<TranslationRecord, 'id' | 'userId'>): Promise<TranslationRecord> => {
-    if (!user) {
-      throw new Error('Must be logged in to save history');
-    }
+    const activeUserId = user?.id || 'local_guest';
 
-    if (isSupabaseConfigured() && supabase) {
+    if (user && isSupabaseConfigured() && supabase) {
       const { data, error } = await supabase
         .from('translations')
         .insert({
@@ -309,7 +343,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const newRecord: TranslationRecord = {
       ...record,
       id: 'rec_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
-      userId: user.id,
+      userId: activeUserId,
     };
 
     const raw = localStorage.getItem('signspeak_history_records') || '[]';
@@ -322,8 +356,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const deleteTranslationRecord = async (id: string) => {
-    if (!user) return;
-    if (isSupabaseConfigured() && supabase) {
+    if (user && isSupabaseConfigured() && supabase) {
       await supabase.from('translations').delete().eq('id', id).eq('user_id', user.id);
     }
     const raw = localStorage.getItem('signspeak_history_records') || '[]';
@@ -333,13 +366,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const clearUserHistory = async () => {
-    if (!user) return;
-    if (isSupabaseConfigured() && supabase) {
+    const activeUserId = user?.id || 'local_guest';
+    if (user && isSupabaseConfigured() && supabase) {
       await supabase.from('translations').delete().eq('user_id', user.id);
     }
     const raw = localStorage.getItem('signspeak_history_records') || '[]';
     const all: TranslationRecord[] = JSON.parse(raw);
-    localStorage.setItem('signspeak_history_records', JSON.stringify(all.filter((r) => r.userId !== user.id)));
+    localStorage.setItem('signspeak_history_records', JSON.stringify(all.filter((r) => r.userId !== activeUserId)));
     setUserHistory([]);
   };
 

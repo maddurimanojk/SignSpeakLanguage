@@ -1,57 +1,87 @@
 import { BackendHealthResponse, PredictionResponse } from '../types';
 
-const DEFAULT_BACKEND_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+export const LOCALHOST_BACKEND_URL = 'http://127.0.0.1:8000';
+export const ONLINE_BACKEND_URL = 'https://signspeak-ai-api.onrender.com';
+const DEFAULT_BACKEND_URL = import.meta.env.VITE_API_URL || LOCALHOST_BACKEND_URL;
+
+export function isLocalBackendUrl(url: string): boolean {
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(url.trim());
+}
 
 export function getBackendUrl(): string {
-  return localStorage.getItem('signspeak_backend_url') || DEFAULT_BACKEND_URL;
+  const saved = localStorage.getItem('signspeak_backend_url');
+  if (saved && saved.trim().length > 0) {
+    return saved.trim().replace(/\/+$/, '');
+  }
+  return DEFAULT_BACKEND_URL.replace(/\/+$/, '');
 }
 
 export function setBackendUrl(url: string): void {
-  localStorage.setItem('signspeak_backend_url', url);
+  localStorage.setItem('signspeak_backend_url', url.trim().replace(/\/+$/, ''));
 }
 
 export function isInternetOnline(): boolean {
   return typeof navigator !== 'undefined' ? navigator.onLine : true;
 }
 
-export async function fetchBackendHealth(urlOverride?: string): Promise<{ isAvailable: boolean; info: BackendHealthResponse | null; error?: string }> {
-  if (!isInternetOnline()) {
-    return { isAvailable: false, info: null, error: 'Internet connection required for SignSpeak AI translation.' };
-  }
+export async function fetchBackendHealth(
+  urlOverride?: string
+): Promise<{ isAvailable: boolean; info: BackendHealthResponse | null; error?: string; latencyMs?: number; activeUrl?: string }> {
+  const primary = (urlOverride || getBackendUrl()).replace(/\/+$/, '');
 
-  const targetUrl = urlOverride || getBackendUrl();
-  try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-
-    const response = await fetch(`${targetUrl}/health`, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-    });
-
-    clearTimeout(timeoutId);
-
-    if (response.ok) {
-      const data: BackendHealthResponse = await response.json();
-      return { isAvailable: true, info: data };
-    }
-    return { isAvailable: false, info: null, error: `Backend returned status ${response.status}` };
-  } catch (err: any) {
+  if (!isLocalBackendUrl(primary) && !isInternetOnline()) {
     return {
       isAvailable: false,
       info: null,
-      error: err.name === 'AbortError' ? 'Connection timeout' : 'Unable to connect to SignSpeak AI server.',
+      error: 'Internet connection required to connect to Online Cloud backend.',
     };
   }
-}
 
-export async function predictLandmarks(landmarks: number[][]): Promise<PredictionResponse | null> {
-  if (!isInternetOnline()) {
-    throw new Error('Internet connection required for SignSpeak AI translation.');
+  const candidates = isLocalBackendUrl(primary)
+    ? Array.from(new Set([primary, 'http://127.0.0.1:8000', 'http://localhost:8000']))
+    : [primary];
+
+  for (const url of candidates) {
+    try {
+      const controller = new AbortController();
+      const timeoutMs = isLocalBackendUrl(url) ? 3000 : 8000;
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      const start = performance.now();
+
+      const response = await fetch(`${url}/health`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+      const latencyMs = Math.round(performance.now() - start);
+
+      if (response.ok) {
+        const data: BackendHealthResponse = await response.json();
+        if (!urlOverride || isLocalBackendUrl(urlOverride)) {
+          setBackendUrl(url);
+        }
+        return { isAvailable: true, info: data, latencyMs, activeUrl: url };
+      }
+    } catch {
+      // Try next candidate
+    }
   }
 
-  const targetUrl = getBackendUrl();
+  return {
+    isAvailable: false,
+    info: null,
+    error: `Unable to reach AI server at ${primary}.`,
+  };
+}
+
+export async function predictLandmarks(landmarks: number[][], urlOverride?: string): Promise<PredictionResponse | null> {
+  const targetUrl = (urlOverride || getBackendUrl()).replace(/\/+$/, '');
+  if (!isLocalBackendUrl(targetUrl) && !isInternetOnline()) {
+    throw new Error('Internet connection required for Online Cloud translation.');
+  }
+
   try {
     const response = await fetch(`${targetUrl}/predict`, {
       method: 'POST',
@@ -69,12 +99,12 @@ export async function predictLandmarks(landmarks: number[][]): Promise<Predictio
   }
 }
 
-export async function predictSequence(sequence: number[][][]): Promise<PredictionResponse | null> {
-  if (!isInternetOnline()) {
-    throw new Error('Internet connection required for SignSpeak AI translation.');
+export async function predictSequence(sequence: number[][][], urlOverride?: string): Promise<PredictionResponse | null> {
+  const targetUrl = (urlOverride || getBackendUrl()).replace(/\/+$/, '');
+  if (!isLocalBackendUrl(targetUrl) && !isInternetOnline()) {
+    throw new Error('Internet connection required for Online Cloud translation.');
   }
 
-  const targetUrl = getBackendUrl();
   try {
     const response = await fetch(`${targetUrl}/predict/sequence`, {
       method: 'POST',
@@ -88,6 +118,29 @@ export async function predictSequence(sequence: number[][][]): Promise<Predictio
     return null;
   } catch (err) {
     console.error('API Sequence Prediction error:', err);
+    return null;
+  }
+}
+
+export async function predictImage(imageBase64: string, urlOverride?: string): Promise<PredictionResponse | null> {
+  const targetUrl = (urlOverride || getBackendUrl()).replace(/\/+$/, '');
+  if (!isLocalBackendUrl(targetUrl) && !isInternetOnline()) {
+    throw new Error('Internet connection required for Online Cloud translation.');
+  }
+
+  try {
+    const response = await fetch(`${targetUrl}/predict/image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: imageBase64, timestamp: new Date().toISOString() }),
+    });
+
+    if (response.ok) {
+      return await response.json();
+    }
+    return null;
+  } catch (err) {
+    console.error('API Image Prediction error:', err);
     return null;
   }
 }

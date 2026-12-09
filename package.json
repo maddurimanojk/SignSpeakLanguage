@@ -4,7 +4,11 @@
   "private": true,
   "scripts": {
     "test:all": "bash run_all_tests.sh",
-    "test:backend": "./backend/venv/bin/pytest backend/tests ml/tests",
-    "test:mobile": "cd mobile && npx jest"
+    "test:win": "powershell -ExecutionPolicy Bypass -File run_all_tests.ps1",
+    "test:backend": "backend/venv/Scripts/pytest backend/tests ml/tests",
+    "start:backend": "cd backend && venv\\Scripts\\uvicorn app.main:app --reload",
+    "start:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
+    "start:all": "powershell -ExecutionPolicy Bypass -File start_all.ps1"
   }
 }

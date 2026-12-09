@@ -1,56 +1,104 @@
 import os
-import json
-import numpy as np
+import base64
 from pathlib import Path
+
+_SCRATCH_KERAS = Path(__file__).resolve().parents[3] / "scratch" / ".keras"
+_SCRATCH_KERAS.mkdir(parents=True, exist_ok=True)
+os.environ.setdefault("KERAS_HOME", str(_SCRATCH_KERAS))
+
+import numpy as np
 import tensorflow as tf
 from app.services.preprocessing import normalize_landmarks, preprocess_sequence
 from app.utils.config import settings
 
+try:
+    import cv2
+    import mediapipe as mp
+except ImportError:
+    cv2 = None
+    mp = None
+
+
 class InferenceService:
     def __init__(self):
         self.model = None
-        self.inference_mode = "DEMO_MOCK"
-        self.class_names = [
-            "A", "B", "C", "D", "E", "F", "G", "H", "I", "J",
-            "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T",
-            "U", "V", "W", "X", "Y", "Z"
-        ]
+        self.inference_mode = "UNINITIALIZED"
+        self.model_name = ""
+        self.class_names = list(settings.SIGNS_EXTERNAL)
+        self._hand_landmarker = None
         self._load_model()
 
+    def _resolve_model_path(self, configured_path: str, filename: str) -> Path:
+        local_models_dir = Path(__file__).parent.parent / "models"
+        candidate = Path(configured_path)
+        if candidate.exists():
+            return candidate
+        repo_root = Path(__file__).parent.parent.parent.parent
+        repo_candidate = repo_root / configured_path
+        if repo_candidate.exists():
+            return repo_candidate
+        return local_models_dir / filename
+
+    def _assign_classes_for_model(self, model_mode: str):
+        num_outputs = int(self.model.output_shape[-1]) if self.model is not None else 0
+        if model_mode == "REAL_MODEL_EXTERNAL" and num_outputs == 11:
+            self.class_names = list(settings.SIGNS_EXTERNAL)
+        elif model_mode == "REAL_MODEL_10" and num_outputs == 10:
+            self.class_names = list(settings.SIGNS_10)
+        elif model_mode == "REAL_MODEL_10" and num_outputs == 11:
+            self.class_names = list(settings.SIGNS_EXTERNAL)
+        elif num_outputs == 27:
+            self.class_names = list(settings.SIGNS)
+        elif num_outputs == 26:
+            self.class_names = [chr(65 + i) for i in range(26)]
+        else:
+            self.class_names = [chr(65 + i) for i in range(num_outputs)]
+
     def _load_model(self):
-        ext_model_path = Path(__file__).parent.parent / "models" / "isl_external_model.keras"
-        model_10_path = Path(settings.MODEL_10_PATH)
-        model_27_path = Path(settings.MODEL_27_PATH)
+        ext_model_path = self._resolve_model_path(settings.MODEL_PATH, "isl_external_model.keras")
+        model_10_path = self._resolve_model_path(settings.MODEL_10_PATH, "isl_sign_model_10.keras")
+        model_27_path = self._resolve_model_path(settings.MODEL_27_PATH, "isl_sign_model.keras")
 
-        if ext_model_path.exists():
-            try:
-                self.model = tf.keras.models.load_model(str(ext_model_path))
-                self.inference_mode = "REAL_MODEL_EXTERNAL"
-                print(f"Loaded Real External ISL Model from {ext_model_path}")
+        candidates = [
+            (ext_model_path, "REAL_MODEL_EXTERNAL"),
+            (model_10_path, "REAL_MODEL_10"),
+            (model_27_path, "REAL_MODEL_27"),
+        ]
+
+        for path, mode in candidates:
+            if path.exists():
+                self.model = tf.keras.models.load_model(str(path))
+                self.inference_mode = mode
+                self.model_name = path.name
+                self._assign_classes_for_model(mode)
+                print(f"Loaded {mode} from {path} ({len(self.class_names)} classes)")
                 return
-            except Exception as e:
-                print(f"Error loading external model: {e}")
 
-        if model_10_path.exists():
-            try:
-                self.model = tf.keras.models.load_model(str(model_10_path))
-                self.inference_mode = "REAL_MODEL_10"
-                print(f"Loaded Real 10-Class ISL Model from {model_10_path}")
-                return
-            except Exception as e:
-                print(f"Error loading 10-class model: {e}")
+        raise RuntimeError(
+            "No trained Keras model weights found in backend/app/models/. Real model inference is required."
+        )
 
-        if model_27_path.exists():
-            try:
-                self.model = tf.keras.models.load_model(str(model_27_path))
-                self.inference_mode = "REAL_MODEL_27"
-                print(f"Loaded Real 27-Class ISL Model from {model_27_path}")
-                return
-            except Exception as e:
-                print(f"Error loading 27-class model: {e}")
+    def _get_hand_landmarker(self):
+        if self._hand_landmarker is not None:
+            return self._hand_landmarker
+        if mp is None or cv2 is None:
+            return None
 
-        self.inference_mode = "DEMO_MOCK"
-        print("Using DEMO_MOCK Inference Service")
+        repo_root = Path(__file__).parent.parent.parent.parent
+        task_path = repo_root / "data_external" / "hand_landmarker.task"
+        if not task_path.exists():
+            return None
+
+        base_options = mp.tasks.BaseOptions(model_asset_path=str(task_path))
+        options = mp.tasks.vision.HandLandmarkerOptions(
+            base_options=base_options,
+            num_hands=1,
+            min_hand_detection_confidence=0.45,
+            min_hand_presence_confidence=0.45,
+            min_tracking_confidence=0.45,
+        )
+        self._hand_landmarker = mp.tasks.vision.HandLandmarker.create_from_options(options)
+        return self._hand_landmarker
 
     def predict_frame(self, landmarks_list: list) -> dict:
         if landmarks_list is None or len(landmarks_list) == 0:
@@ -58,37 +106,33 @@ class InferenceService:
                 "sign": "NO_HAND_DETECTED",
                 "confidence": 0.0,
                 "is_valid": False,
+                "hand_detected": False,
                 "inference_mode": self.inference_mode,
-                "all_probabilities": {}
+                "all_probabilities": {},
             }
 
-        if self.inference_mode.startswith("REAL_MODEL") and self.model is not None:
-            norm_feats = normalize_landmarks(landmarks_list)
-            seq_tensor = np.tile(norm_feats, (15, 1)).astype(np.float32)
-            input_tensor = np.expand_dims(seq_tensor, axis=0)
+        if self.model is None:
+            raise RuntimeError("Trained Keras model is not loaded.")
 
-            preds = self.model.predict(input_tensor, verbose=0)[0]
-            top_idx = int(np.argmax(preds))
-            confidence = float(preds[top_idx])
-            sign = self.class_names[top_idx] if top_idx < len(self.class_names) else "UNKNOWN"
+        norm_feats = normalize_landmarks(landmarks_list)
+        seq_tensor = np.tile(norm_feats, (15, 1)).astype(np.float32)
+        input_tensor = np.expand_dims(seq_tensor, axis=0)
 
-            return {
-                "sign": sign,
-                "confidence": confidence,
-                "is_valid": True,
-                "inference_mode": self.inference_mode,
-                "all_probabilities": {
-                    self.class_names[i]: float(preds[i]) for i in range(min(len(preds), len(self.class_names)))
-                }
-            }
+        preds = self.model.predict(input_tensor, verbose=0)[0]
+        top_idx = int(np.argmax(preds))
+        confidence = float(preds[top_idx])
+        sign = self.class_names[top_idx] if top_idx < len(self.class_names) else "UNKNOWN"
 
-        mock_sign = "A"
         return {
-            "sign": mock_sign,
-            "confidence": 0.95,
+            "sign": sign,
+            "confidence": confidence,
             "is_valid": True,
-            "inference_mode": "DEMO_MOCK",
-            "all_probabilities": {mock_sign: 0.95}
+            "hand_detected": True,
+            "inference_mode": self.inference_mode,
+            "all_probabilities": {
+                self.class_names[i]: float(preds[i])
+                for i in range(min(len(preds), len(self.class_names)))
+            },
         }
 
     def predict_landmarks(self, landmarks_list: list) -> dict:
@@ -100,36 +144,80 @@ class InferenceService:
                 "sign": "NO_HAND_DETECTED",
                 "confidence": 0.0,
                 "is_valid": False,
+                "hand_detected": False,
                 "inference_mode": self.inference_mode,
-                "all_probabilities": {}
+                "all_probabilities": {},
             }
 
-        if self.inference_mode.startswith("REAL_MODEL") and self.model is not None:
-            processed_seq = preprocess_sequence(sequence_landmarks, seq_length=15)
-            input_tensor = np.expand_dims(processed_seq, axis=0)
+        if self.model is None:
+            raise RuntimeError("Trained Keras model is not loaded.")
 
-            preds = self.model.predict(input_tensor, verbose=0)[0]
-            top_idx = int(np.argmax(preds))
-            confidence = float(preds[top_idx])
-            sign = self.class_names[top_idx] if top_idx < len(self.class_names) else "UNKNOWN"
+        processed_seq = preprocess_sequence(sequence_landmarks, seq_length=15)
+        input_tensor = np.expand_dims(processed_seq, axis=0)
 
-            return {
-                "sign": sign,
-                "confidence": confidence,
-                "is_valid": True,
-                "inference_mode": self.inference_mode,
-                "all_probabilities": {
-                    self.class_names[i]: float(preds[i]) for i in range(min(len(preds), len(self.class_names)))
-                }
-            }
+        preds = self.model.predict(input_tensor, verbose=0)[0]
+        top_idx = int(np.argmax(preds))
+        confidence = float(preds[top_idx])
+        sign = self.class_names[top_idx] if top_idx < len(self.class_names) else "UNKNOWN"
 
-        mock_sign = "HELLO"
         return {
-            "sign": mock_sign,
-            "confidence": 0.92,
+            "sign": sign,
+            "confidence": confidence,
             "is_valid": True,
-            "inference_mode": "DEMO_MOCK",
-            "all_probabilities": {mock_sign: 0.92}
+            "hand_detected": True,
+            "inference_mode": self.inference_mode,
+            "all_probabilities": {
+                self.class_names[i]: float(preds[i])
+                for i in range(min(len(preds), len(self.class_names)))
+            },
         }
+
+    def predict_image_base64(self, image_b64: str) -> dict:
+        if not image_b64:
+            return {
+                "sign": "NO_HAND_DETECTED",
+                "confidence": 0.0,
+                "is_valid": False,
+                "hand_detected": False,
+                "landmarks": [],
+                "inference_mode": self.inference_mode,
+                "all_probabilities": {},
+                "message": "Empty image payload.",
+            }
+
+        landmarker = self._get_hand_landmarker()
+        if landmarker is None or cv2 is None or mp is None:
+            raise RuntimeError("MediaPipe HandLandmarker is unavailable on the server.")
+
+        encoded = image_b64.split(",", 1)[1] if "," in image_b64 else image_b64
+        img_bytes = base64.b64decode(encoded)
+        np_arr = np.frombuffer(img_bytes, dtype=np.uint8)
+        bgr_img = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
+        if bgr_img is None:
+            raise ValueError("Could not decode image bytes.")
+
+        rgb_img = cv2.cvtColor(bgr_img, cv2.COLOR_BGR2RGB)
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_img)
+        results = landmarker.detect(mp_image)
+
+        if not results.hand_landmarks:
+            return {
+                "sign": "NO_HAND_DETECTED",
+                "confidence": 0.0,
+                "is_valid": False,
+                "hand_detected": False,
+                "landmarks": [],
+                "inference_mode": self.inference_mode,
+                "all_probabilities": {},
+                "message": "No hand detected in frame. Position one hand clearly in front of the camera.",
+            }
+
+        hand_lm = results.hand_landmarks[0]
+        raw_landmarks = [[float(lm.x), float(lm.y)] for lm in hand_lm]
+        prediction = self.predict_frame(raw_landmarks)
+        prediction["landmarks"] = raw_landmarks
+        prediction["hand_detected"] = True
+        return prediction
+
 
 inference_service = InferenceService()

@@ -1,3 +1,5 @@
+
+
 """
 CLI Prediction Script for SignSpeak AI
 """
@@ -6,6 +8,7 @@ import sys
 import os
 import numpy as np
 
+os.environ.setdefault("KERAS_HOME", os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "scratch", ".keras")))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend")))
 from app.services.inference import inference_service
 
@@ -21,7 +24,7 @@ def run_cli_predict():
     print(f"Predicted Sign:  {result['sign']}")
     print(f"Confidence:      {result['confidence'] * 100:.1f}%")
     print(f"Inference Mode:  {result['inference_mode']}")
-    print(f"Timestamp:       {result['timestamp']}")
+    print(f"Timestamp:       {result.get('timestamp', 'N/A')}")
     print(f"Valid Gesture:   {result['is_valid']}")
     print("------------------------\n")
 

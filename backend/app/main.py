@@ -12,10 +12,13 @@ app = FastAPI(
 
 # Production CORS configuration
 origins = settings.ALLOWED_ORIGINS if settings.ALLOWED_ORIGINS else ["*"]
+local_origins = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8000", "http://127.0.0.1:8000"]
+all_origins = list(set(origins + local_origins))
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=all_origins,
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

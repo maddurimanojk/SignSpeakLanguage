@@ -22,7 +22,7 @@ def test_health():
     data = response.json()
     assert data["status"] == "healthy"
     assert "inference_mode" in data
-    assert data["supported_signs_count"] in [10, 26, 27]
+    assert data["supported_signs_count"] in [10, 11, 26, 27]
     assert isinstance(data["supported_signs"], list)
 
 def test_predict_single_frame():

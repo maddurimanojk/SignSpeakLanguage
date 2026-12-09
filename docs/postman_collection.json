@@ -1,0 +1,178 @@
+{
+  "info": {
+    "name": "Secure E-Commerce Application API",
+    "description": "Postman collection for Module 1 (Product, Cart, Order, Simulated Payment) and Security Verification (Auth, RBAC, CSRF, Input Validation).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "csrfToken", "value": "" },
+    { "key": "productId", "value": "" },
+    { "key": "orderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/health"
+      }
+    },
+    {
+      "name": "Auth - Register Customer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.csrfToken) pm.collectionVariables.set('csrfToken', json.csrfToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"testuser@shop.test\",\n  \"password\": \"SecurePass@123\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      }
+    },
+    {
+      "name": "Auth - Login Customer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.csrfToken) pm.collectionVariables.set('csrfToken', json.csrfToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"customer@shop.test\",\n  \"password\": \"Customer@123\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Auth - Current User",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/auth/me"
+      }
+    },
+    {
+      "name": "Products - List & Search",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.products && json.products.length > 0) {",
+              "  pm.collectionVariables.set('productId', json.products[0]._id);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/products?q=Key"
+      }
+    },
+    {
+      "name": "Cart - Add Item",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 2\n}"
+        },
+        "url": "{{baseUrl}}/api/cart/items"
+      }
+    },
+    {
+      "name": "Cart - Get Cart",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/cart"
+      }
+    },
+    {
+      "name": "Orders - Place Order (Simulated Payment)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.order) pm.collectionVariables.set('orderId', json.order._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-CSRF-Token", "value": "{{csrfToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"shippingAddress\": {\n    \"fullName\": \"Demo Customer\",\n    \"street\": \"123 Lab Street\",\n    \"city\": \"Chennai\",\n    \"postalCode\": \"600001\"\n  },\n  \"payment\": {\n    \"method\": \"MOCK_CARD\",\n    \"testCardNumber\": \"4242424242424242\"\n  }\n}"
+        },
+        "url": "{{baseUrl}}/api/orders"
+      }
+    },
+    {
+      "name": "Orders - List My Orders",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/orders"
+      }
+    },
+    {
+      "name": "Admin - Security Logs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/admin/security-logs"
+      }
+    },
+    {
+      "name": "Admin - Dashboard Overview",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/admin/overview"
+      }
+    },
+    {
+      "name": "Security Dashboard - Assessment Metadata",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/security/assessment"
+      }
+    },
+    {
+      "name": "Wishlist - Get Saved Items",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/wishlist"
+      }
+    }
+  ]
+}

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShieldShop — Secure E-Commerce Application &amp; Security Assessment</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">SEC</span>
+        <div>
+          <h1>ShieldShop</h1>
+          <p class="subtitle">Secure E-Commerce Application with Ethical Hacking-Based Web Security Assessment</p>
+        </div>
+      </div>
+
+      <nav class="nav-actions" aria-label="Main navigation">
+        <button id="nav-catalog" class="nav-btn active" type="button">Catalogue</button>
+        <button id="nav-wishlist" class="nav-btn hidden" type="button">Wishlist (<span id="wishlist-count">0</span>)</button>
+        <button id="nav-cart" class="nav-btn" type="button">Cart (<span id="cart-count">0</span>)</button>
+        <button id="nav-orders" class="nav-btn hidden" type="button">My Orders</button>
+        <button id="nav-security" class="nav-btn" type="button">Security Dashboard</button>
+        <button id="nav-account" class="nav-btn hidden" type="button">Account</button>
+        <button id="nav-admin" class="nav-btn hidden" type="button">Admin Dashboard</button>
+        <button id="nav-auth" class="nav-btn primary" type="button">Sign In / Register</button>
+        <div id="user-pill" class="user-pill hidden">
+          <span id="user-display"></span>
+          <button id="btn-logout" class="btn-small" type="button">Logout</button>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="alert-banner" class="alert hidden" role="status"></div>
+
+    <!-- Catalogue View (Module 1) -->
+    <section id="view-catalog" class="view">
+      <div class="hero-strip">
+        <div>
+          <div class="module-pills">
+            <span class="pill-tag">Module 1: E-Commerce</span>
+            <span class="pill-tag">Module 2: OWASP Recon</span>
+            <span class="pill-tag">Module 3: Hardening &amp; Re-Test</span>
+          </div>
+          <h2 class="hero-title">Security-Hardened Online Storefront</h2>
+          <p class="muted">Browse verified security hardware, accessories, and manuals with simulated checkout and real-time OWASP Top 10 defenses.</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="search-group">
+          <input id="search-input" type="search" maxlength="80" placeholder="Search products by name or keyword..." aria-label="Search products">
+          <select id="category-select" aria-label="Filter by category">
+            <option value="All">All Categories</option>
+            <option value="Security Hardware">Security Hardware</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Accessories">Accessories</option>
+            <option value="Storage">Storage</option>
+            <option value="Books">Books</option>
+          </select>
+          <select id="sort-select" aria-label="Sort products">
+            <option value="newest">Sort: Featured</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="name_asc">Name: A to Z</option>
+          </select>
+          <button id="btn-search" class="btn" type="button">Search</button>
+        </div>
+        <div class="security-pill" title="Active OWASP Hardening Controls">
+          Hardened Mode: Helmet CSP · HttpOnly JWT · CSRF · Input Sanitization
+        </div>
+      </div>
+
+      <div id="product-grid" class="product-grid"></div>
+    </section>
+
+    <!-- Wishlist View -->
+    <section id="view-wishlist" class="view hidden">
+      <div class="card">
+        <h2>Saved Wishlist</h2>
+        <div id="wishlist-grid" class="product-grid mt-16"></div>
+      </div>
+    </section>
+
+    <!-- Auth View -->
+    <section id="view-auth" class="view hidden">
+      <div class="auth-grid">
+        <div class="card">
+          <h2>Sign In</h2>
+          <p class="muted">Authorized Customer: <code>customer@shop.test</code> / <code>Customer@123</code></p>
+          <p class="muted">System Admin: <code>admin@shop.test</code> / <code>AdminSecure@123</code></p>
+          <form id="login-form" class="form-stack">
+            <label>Email
+              <input id="login-email" type="email" required autocomplete="email">
+            </label>
+            <label>Password
+              <input id="login-password" type="password" required autocomplete="current-password">
+            </label>
+            <button class="btn primary" type="submit">Sign In</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Create Customer Account</h2>
+          <p class="muted">Password requires 8+ chars with uppercase, lowercase, and a number.</p>
+          <form id="register-form" class="form-stack">
+            <label>Full Name
+              <input id="reg-name" type="text" required minlength="2" maxlength="80">
+            </label>
+            <label>Email
+              <input id="reg-email" type="email" required autocomplete="email">
+            </label>
+            <label>Password
+              <input id="reg-password" type="password" required minlength="8" autocomplete="new-password">
+            </label>
+            <button class="btn primary" type="submit">Register</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cart & Simulated Checkout View -->
+    <section id="view-cart" class="view hidden">
+      <div class="split-grid">
+        <div class="card">
+          <h2>Shopping Cart</h2>
+          <div id="cart-items"></div>
+          <div id="cart-summary" class="cart-summary"></div>
+        </div>
+
+        <div class="card">
+          <h2>Checkout &amp; Simulated Payment</h2>
+          <p class="notice">Simulated test gateway only. Do not enter real payment card numbers.</p>
+          <form id="checkout-form" class="form-stack">
+            <label>Recipient Full Name
+              <input id="ship-name" type="text" required minlength="2" maxlength="80">
+            </label>
+            <label>Street Address
+              <input id="ship-street" type="text" required maxlength="150">
+            </label>
+            <div class="row-2">
+              <label>City
+                <input id="ship-city" type="text" required maxlength="60">
+              </label>
+              <label>Postal Code
+                <input id="ship-postal" type="text" required maxlength="12">
+              </label>
+            </div>
+            <label>Simulated Payment Method
+              <select id="pay-method">
+                <option value="MOCK_CARD">Mock Test Card (4242...4242)</option>
+                <option value="MOCK_UPI">Mock Test UPI</option>
+                <option value="MOCK_WALLET">Mock Test Wallet</option>
+              </select>
+            </label>
+            <label id="mock-card-group">Test Card Number (Digits Only)
+              <input id="pay-card" type="text" value="4242424242424242" maxlength="19" pattern="\d{12,19}">
+            </label>
+            <button class="btn primary" type="submit">Place Order (Simulated Payment)</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Orders View -->
+    <section id="view-orders" class="view hidden">
+      <div class="card">
+        <h2>My Orders &amp; Tracking</h2>
+        <div id="orders-list" class="orders-list mt-16"></div>
+      </div>
+    </section>
+
+    <!-- Security Assessment & Hardening Dashboard (Modules 2 & 3) -->
+    <section id="view-security" class="view hidden">
+      <div class="row-between mb-16">
+        <div>
+          <h2>Security Assessment &amp; Hardening Dashboard</h2>
+          <p class="muted">Modules 2 &amp; 3: OWASP Top 10 defensive controls, live verification checks, and ethical hacking toolchain summary.</p>
+        </div>
+        <div class="cart-controls">
+          <button id="btn-run-selfcheck" class="btn primary" type="button">Run Live Security Self-Checks</button>
+          <a class="btn" href="/api/security/reports/excel" download="test_execution_report.xlsx">Download Excel (.xlsx)</a>
+          <a class="btn" href="/api/security/reports/csv" download="test_execution_results.csv">Download CSV (.csv)</a>
+          <a class="btn" href="/api/security/reports/markdown" download="TEST_EXECUTION_REPORT.md">Download Report (.md)</a>
+          <button id="btn-export-report" class="btn" type="button">Export Live JSON</button>
+        </div>
+      </div>
+
+      <div id="sec-kpi-grid" class="kpi-grid"></div>
+
+      <div class="card mt-16">
+        <div class="row-between">
+          <h3>Live Defensive Control Verification</h3>
+          <span class="muted">Executes safe read/negative checks against active server endpoints</span>
+        </div>
+        <div id="selfcheck-results" class="selfcheck-list mt-16">
+          <p class="muted">Click "Run Live Security Self-Checks" to verify active headers, authentication gates, CSRF protection, RBAC, and input sanitization.</p>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="row-between">
+          <h3>OWASP Top 10 Before-and-After Hardening Matrix</h3>
+          <select id="owasp-filter" class="compact-select" aria-label="Filter OWASP controls">
+            <option value="ALL">All Categories</option>
+            <option value="A01">A01: Broken Access Control</option>
+            <option value="A02">A02: Cryptographic Failures</option>
+            <option value="A03">A03: Injection &amp; XSS</option>
+            <option value="A04">A04: Insecure Design</option>
+            <option value="A05">A05: Security Misconfiguration</option>
+            <option value="A07">A07: Auth Failures</option>
+            <option value="A09">A09: Logging &amp; Monitoring</option>
+          </select>
+        </div>
+        <div id="hardening-matrix-wrap" class="logs-table-wrap"></div>
+      </div>
+
+      <div class="card mt-16">
+        <h3>Authorized Assessment Toolchain (PPTX Stack)</h3>
+        <div id="toolchain-grid" class="toolchain-grid mt-16"></div>
+      </div>
+    </section>
+
+    <!-- Account & Security Settings View -->
+    <section id="view-account" class="view hidden">
+      <div class="split-grid">
+        <div class="card">
+          <h2>Account &amp; Session Security</h2>
+          <div id="account-details" class="form-stack mt-16"></div>
+        </div>
+        <div class="card">
+          <h2>Change Password</h2>
+          <p class="muted">Requires current password and strong password complexity (8+ chars, upper/lower/digit).</p>
+          <form id="change-password-form" class="form-stack">
+            <label>Current Password
+              <input id="cur-password" type="password" required autocomplete="current-password">
+            </label>
+            <label>New Password
+              <input id="new-password" type="password" required minlength="8" autocomplete="new-password">
+            </label>
+            <button class="btn primary" type="submit">Update Password</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Admin Dashboard View -->
+    <section id="view-admin" class="view hidden">
+      <div id="admin-kpi-grid" class="kpi-grid"></div>
+
+      <div class="admin-grid mt-16">
+        <div class="card">
+          <h2>Add New Product</h2>
+          <form id="admin-product-form" class="form-stack">
+            <label>Product Name
+              <input id="prod-name" type="text" required minlength="2" maxlength="120">
+            </label>
+            <label>Category
+              <select id="prod-category">
+                <option value="Security Hardware">Security Hardware</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Accessories">Accessories</option>
+                <option value="Storage">Storage</option>
+                <option value="Books">Books</option>
+              </select>
+            </label>
+            <div class="row-2">
+              <label>Price ($)
+                <input id="prod-price" type="number" step="0.01" min="0.01" required>
+              </label>
+              <label>Stock
+                <input id="prod-stock" type="number" min="0" max="10000" required>
+              </label>
+            </div>
+            <label>Description
+              <textarea id="prod-desc" rows="3" required maxlength="500"></textarea>
+            </label>
+            <button class="btn primary" type="submit">Add Product</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>Manage Orders</h2>
+          <div id="admin-orders-list"></div>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <h2>Manage Product Inventory</h2>
+        <div id="admin-products-list" class="logs-table-wrap"></div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="row-between">
+          <h2>Security Audit Logs</h2>
+          <div class="cart-controls">
+            <select id="log-severity-filter" class="compact-select" aria-label="Filter logs by severity">
+              <option value="">All Severities</option>
+              <option value="INFO">INFO</option>
+              <option value="WARN">WARN</option>
+              <option value="HIGH">HIGH</option>
+            </select>
+            <button id="btn-refresh-logs" class="btn-small" type="button">Refresh Logs</button>
+          </div>
+        </div>
+        <div id="admin-logs-list" class="logs-table-wrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Product Detail / Order Invoice Modal -->
+  <div id="app-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="row-between">
+        <h3 id="modal-title">Details</h3>
+        <button id="modal-close" class="btn-small" type="button">Close</button>
+      </div>
+      <div id="modal-body" class="mt-16"></div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <div class="container">
+      Secure E-Commerce Application with Ethical Hacking-Based Web Security Assessment · Authorized Test Environment Only
+    </div>
+  </footer>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

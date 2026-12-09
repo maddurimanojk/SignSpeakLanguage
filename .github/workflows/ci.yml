@@ -1,0 +1,156 @@
+name: Security & Functional CI
+
+on:
+  push:
+    branches: [ main, master, secure-ecommerce ]
+  pull_request:
+    branches: [ main, master, secure-ecommerce ]
+  workflow_dispatch:
+
+jobs:
+  build-and-verify:
+    name: Build & Verify Application
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify server startup & health endpoint
+        run: |
+          node -e "
+          const { spawn } = require('child_process');
+          const p = spawn('node', ['src/server.js'], { env: { ...process.env, DB_MODE: 'memory', PORT: '3100' } });
+          p.stdout.on('data', async (d) => {
+            if (d.toString().includes('listening')) {
+              try {
+                const res = await fetch('http://127.0.0.1:3100/api/health');
+                if (!res.ok) process.exit(1);
+                console.log('Health check passed:', await res.text());
+                p.kill();
+                process.exit(0);
+              } catch (err) {
+                console.error(err);
+                p.kill();
+                process.exit(1);
+              }
+            }
+          });
+          setTimeout(() => { p.kill(); process.exit(1); }, 15000);
+          "
+
+  unit-and-api-tests:
+    name: Unit & Security API Tests
+    needs: build-and-verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run automated unit & API security tests
+        run: npm run report
+
+      - name: Upload Unit & API Test Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-api-test-reports
+          path: |
+            reports/test_execution_report.xlsx
+            reports/test_execution_results.csv
+            reports/latest-test-run.txt
+
+  validation-and-owasp-checks:
+    name: OWASP & Input Validation Verification
+    needs: build-and-verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run test suite & verify report outputs
+        run: |
+          npm run report
+          test -f reports/test_execution_report.xlsx
+          test -f reports/test_execution_results.csv
+          test -f reports/OWASP_HARDENING_VERIFICATION_REPORT.md
+
+      - name: Upload OWASP Verification Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-validation-reports
+          path: |
+            reports/OWASP_HARDENING_VERIFICATION_REPORT.md
+            reports/LAB_TOOL_VERIFICATION_TEMPLATES.md
+            docs/SECURITY_ASSESSMENT_REPORT.md
+
+  compile-master-report:
+    name: Compile Master Report
+    needs: [build-and-verify, unit-and-api-tests, validation-and-owasp-checks]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate master Excel, CSV & Markdown test reports
+        run: npm run report
+
+      - name: Publish Test Summary to GitHub Actions Summary
+        run: |
+          {
+            echo "## Master Security & Functional Test Report"
+            echo ""
+            cat reports/TEST_EXECUTION_REPORT.md
+            echo ""
+            echo "### Downloadable Files in Artifact \`master-test-reports\` (scroll down to **Artifacts** on the Run Summary page)"
+            echo "- \`reports/test_execution_report.xlsx\` (Excel Workbook — 3 sheets)"
+            echo "- \`reports/test_execution_results.csv\` (CSV Table)"
+            echo "- \`reports/OWASP_HARDENING_VERIFICATION_REPORT.md\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Master Test Report Package (Excel + CSV + Markdown)
+        uses: actions/upload-artifact@v4
+        with:
+          name: master-test-reports
+          path: |
+            reports/test_execution_report.xlsx
+            reports/test_execution_results.csv
+            reports/TEST_EXECUTION_REPORT.md
+            reports/OWASP_HARDENING_VERIFICATION_REPORT.md
+            reports/LAB_TOOL_VERIFICATION_TEMPLATES.md
+            reports/latest-test-run.txt
+            docs/SECURITY_ASSESSMENT_REPORT.md

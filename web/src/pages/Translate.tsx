@@ -21,6 +21,7 @@ import {
   Activity,
   Copy,
   Check,
+  Monitor,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -44,7 +45,7 @@ const HAND_CONNECTIONS: [number, number][] = [
 ];
 
 type CameraState = 'idle' | 'requesting' | 'active' | 'denied' | 'no-camera' | 'error';
-type CameraSource = 'webcam' | 'phone' | 'dataset';
+type CameraSource = 'webcam' | 'screen' | 'phone' | 'dataset';
 
 export const Translate: React.FC = () => {
   const { settings, updateSettings, addTranslationRecord } = useAuth();
@@ -434,6 +435,49 @@ export const Translate: React.FC = () => {
     [announce, checkBackend, refreshDevices, selectedDeviceId, startWebcamLoop, stopAllStreams]
   );
 
+  const startScreenCapture = useCallback(async () => {
+    stopAllStreams();
+    setCameraSource('screen');
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      setCameraState('error');
+      setCameraError('Screen/Window capture is not supported in this browser.');
+      return;
+    }
+
+    setCameraState('requesting');
+    setCameraError(null);
+
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 15 } },
+        audio: false,
+      });
+
+      stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+        stopAllStreams();
+      });
+
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+
+      setIsTranslating(true);
+      setCameraState('active');
+      announce('PC Screen / Camera window capture active.');
+      checkBackend();
+      startWebcamLoop();
+    } catch (err: any) {
+      setIsTranslating(false);
+      setCameraState('idle');
+      if (err?.name !== 'AbortError' && err?.name !== 'NotAllowedError') {
+        setCameraError(err?.message || 'Unable to capture screen or camera window.');
+      }
+    }
+  }, [announce, checkBackend, startWebcamLoop, stopAllStreams]);
+
   // Mount lifecycle
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -441,6 +485,7 @@ export const Translate: React.FC = () => {
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    navigator.mediaDevices?.addEventListener?.('devicechange', refreshDevices);
 
     checkBackend();
     refreshDevices();
@@ -464,6 +509,7 @@ export const Translate: React.FC = () => {
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      navigator.mediaDevices?.removeEventListener?.('devicechange', refreshDevices);
       stopAllStreams();
     };
   }, []);
@@ -676,7 +722,7 @@ export const Translate: React.FC = () => {
         {/* Left 2 Columns: Video / Phone / Live Hand Feed */}
         <div className="lg:col-span-2 space-y-4">
           {/* Camera Source Tabs */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button
               type="button"
               onClick={() => startWebcam()}
@@ -687,7 +733,20 @@ export const Translate: React.FC = () => {
               }`}
             >
               <Camera className="w-4 h-4" />
-              PC Webcam
+              PC Webcam ({cameras.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={startScreenCapture}
+              className={`py-2.5 px-3 rounded-2xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all ${
+                cameraSource === 'screen'
+                  ? 'bg-cyan-500/15 border-cyan-400 text-cyan-300'
+                  : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+              }`}
+            >
+              <Monitor className="w-4 h-4" />
+              PC Screen / Cam
             </button>
 
             <button
@@ -700,7 +759,7 @@ export const Translate: React.FC = () => {
               }`}
             >
               <Smartphone className="w-4 h-4" />
-              Phone Camera (Wireless)
+              Phone Camera
             </button>
 
             <button
@@ -713,18 +772,18 @@ export const Translate: React.FC = () => {
               }`}
             >
               <Activity className="w-4 h-4" />
-              Live Hand Stream (A–K)
+              Hand Stream (A–K)
             </button>
           </div>
 
           <div className="relative aspect-video bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-2xl flex items-center justify-center">
-            {/* PC Webcam Video */}
+            {/* PC Webcam / Screen Video */}
             <video
               ref={videoRef}
               playsInline
               muted
               aria-label="Live sign language camera feed"
-              className={`w-full h-full object-cover ${isTranslating && cameraSource === 'webcam' ? 'block' : 'hidden'}`}
+              className={`w-full h-full object-cover ${isTranslating && (cameraSource === 'webcam' || cameraSource === 'screen') ? 'block' : 'hidden'}`}
             />
 
             {/* Wireless Phone Camera Video Frame */}
@@ -837,7 +896,16 @@ export const Translate: React.FC = () => {
                     className="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:text-white font-bold text-xs inline-flex items-center gap-2"
                   >
                     <Camera className="w-4 h-4 text-cyan-400" aria-hidden="true" />
-                    Retry PC Webcam
+                    Connect PC Webcam
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={startScreenCapture}
+                    className="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:text-white font-bold text-xs inline-flex items-center gap-2"
+                  >
+                    <Monitor className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+                    Capture PC Screen / Cam
                   </button>
 
                   <button
@@ -862,6 +930,8 @@ export const Translate: React.FC = () => {
                       ? phoneConnected
                         ? 'Phone Camera Live'
                         : 'Waiting for Phone...'
+                      : cameraSource === 'screen'
+                      ? 'PC Screen / Cam Live'
                       : cameraSource === 'dataset'
                       ? `Live Hand Stream (${datasetSampleName || 'A–K'})`
                       : 'PC Webcam Live'}

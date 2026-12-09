@@ -498,8 +498,18 @@ export const Translate: React.FC = () => {
 
   // Mount lifecycle
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
+    const handleOnline = () => {
+      setIsOnline(true);
+      checkBackend();
+      announce('Network connection restored. Reconnecting to SignSpeak AI.');
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      setBackendAvailable(false);
+      backendAvailableRef.current = false;
+      stopAllStreams();
+      announce('Network disconnected. Application switched to Offline mode.');
+    };
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -667,18 +677,35 @@ export const Translate: React.FC = () => {
 
           <div
             className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold border ${
-              backendAvailable
+              isOnline && backendAvailable
                 ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
+                : !isOnline
+                ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
                 : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
             }`}
           >
             <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-            {backendAvailable
+            {!isOnline
+              ? 'Offline (No Network)'
+              : backendAvailable
               ? `${backendInfo?.inference_mode || 'REAL_MODEL'} (${backendInfo?.model_name || 'Keras'})${backendLatency !== null ? ` • ${backendLatency}ms` : ''}`
               : 'Backend Disconnected'}
           </div>
         </div>
       </div>
+
+      {/* Offline Mode Network Warning */}
+      {!isOnline && (
+        <div
+          role="alert"
+          className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center gap-3 text-rose-300 text-sm font-bold"
+        >
+          <WifiOff className="w-5 h-5 shrink-0" aria-hidden="true" />
+          <span>
+            App is currently Offline — no network connection is available. Connect to Wi-Fi or the internet to automatically reconnect SignSpeak AI.
+          </span>
+        </div>
+      )}
 
       {/* Accessibility Quick Bar & Source Switcher */}
       <div
@@ -1000,10 +1027,11 @@ export const Translate: React.FC = () => {
               <button
                 type="button"
                 onClick={startRealDatasetStream}
-                className="flex-1 min-w-[200px] py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-extrabold text-sm shadow-xl shadow-cyan-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2"
+                disabled={!isOnline}
+                className="flex-1 min-w-[200px] py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-extrabold text-sm shadow-xl shadow-cyan-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Activity className="w-5 h-5" aria-hidden="true" />
-                Start Live Connected Translation
+                {isOnline ? 'Start Live Connected Translation' : 'Offline — Network Required'}
               </button>
             ) : (
               <button

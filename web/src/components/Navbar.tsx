@@ -15,11 +15,12 @@ import {
   Type,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { fetchBackendHealth, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL } from '../services/api';
+import { fetchBackendHealth, isInternetOnline, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL } from '../services/api';
 
 export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [a11yOpen, setA11yOpen] = useState(false);
+  const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(isInternetOnline());
   const [backendOnline, setBackendOnline] = useState<boolean>(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -37,11 +38,25 @@ export const Navbar: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    fetchBackendHealth(settings.backendUrl).then((res) => {
-      if (mounted) setBackendOnline(res.isAvailable);
-    });
+    const syncConnection = () => {
+      const online = isInternetOnline();
+      if (mounted) setIsNetworkOnline(online);
+      if (!online) {
+        if (mounted) setBackendOnline(false);
+        return;
+      }
+      fetchBackendHealth(settings.backendUrl).then((res) => {
+        if (mounted) setBackendOnline(res.isAvailable);
+      });
+    };
+
+    syncConnection();
+    window.addEventListener('online', syncConnection);
+    window.addEventListener('offline', syncConnection);
     return () => {
       mounted = false;
+      window.removeEventListener('online', syncConnection);
+      window.removeEventListener('offline', syncConnection);
     };
   }, [settings.backendUrl, location.pathname]);
 
@@ -112,16 +127,22 @@ export const Navbar: React.FC = () => {
               title={`Active server: ${settings.backendUrl} (Click to switch between Localhost and Online Cloud Mode)`}
               aria-label={`Connection mode ${settings.connectionMode}. Click to toggle between Localhost and Online Cloud mode`}
               className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition-all ${
-                backendOnline
+                !isNetworkOnline
+                  ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                  : backendOnline
                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
                   : 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'
               }`}
             >
               <span
-                className={`w-2 h-2 rounded-full ${backendOnline ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                className={`w-2 h-2 rounded-full ${
+                  !isNetworkOnline ? 'bg-rose-400' : backendOnline ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
                 aria-hidden="true"
               />
-              {settings.connectionMode === 'online' ? (
+              {!isNetworkOnline ? (
+                <span>Offline</span>
+              ) : settings.connectionMode === 'online' ? (
                 <>
                   <Globe className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Online Mode</span>

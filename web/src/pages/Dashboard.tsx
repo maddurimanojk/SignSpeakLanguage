@@ -2,16 +2,23 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Camera, Clock, BookOpen, BarChart3, Settings, ShieldCheck, Sparkles, User, Award, ArrowUpRight, Activity } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { fetchBackendHealth } from '../services/api';
+import { fetchBackendHealth, isInternetOnline } from '../services/api';
 import { BackendHealthResponse } from '../types';
 
 export const Dashboard: React.FC = () => {
   const { user, userHistory, settings } = useAuth();
   const [health, setHealth] = useState<BackendHealthResponse | null>(null);
   const [isBackendOnline, setIsBackendOnline] = useState<boolean>(false);
+  const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(isInternetOnline());
 
   useEffect(() => {
     async function loadHealth() {
+      const online = isInternetOnline();
+      setIsNetworkOnline(online);
+      if (!online) {
+        setIsBackendOnline(false);
+        return;
+      }
       const res = await fetchBackendHealth(settings.backendUrl);
       setIsBackendOnline(res.isAvailable);
       if (res.info) {
@@ -19,6 +26,12 @@ export const Dashboard: React.FC = () => {
       }
     }
     loadHealth();
+    window.addEventListener('online', loadHealth);
+    window.addEventListener('offline', loadHealth);
+    return () => {
+      window.removeEventListener('online', loadHealth);
+      window.removeEventListener('offline', loadHealth);
+    };
   }, [settings.backendUrl]);
 
   const avgConfidence = userHistory.length > 0
@@ -96,7 +109,7 @@ export const Dashboard: React.FC = () => {
             <div className={`w-3 h-3 rounded-full ${isBackendOnline ? 'bg-emerald-400 shadow-lg shadow-emerald-500/50' : 'bg-rose-500'}`} />
           </div>
           <div className="text-lg font-extrabold text-white">
-            {isBackendOnline ? 'Connected & Online' : 'Service Offline'}
+            {!isNetworkOnline ? 'Offline (No Network)' : isBackendOnline ? 'Connected & Online' : 'Service Offline'}
           </div>
           <span className="text-xs text-slate-400 block truncate">{settings.backendUrl}</span>
         </div>

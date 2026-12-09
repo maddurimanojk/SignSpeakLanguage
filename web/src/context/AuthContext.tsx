@@ -19,7 +19,7 @@ interface AuthContextType {
   clearUserHistory: () => Promise<void>;
 }
 
-const defaultBackendUrl = import.meta.env.VITE_API_URL || LOCALHOST_BACKEND_URL;
+const defaultBackendUrl = import.meta.env.VITE_ONLINE_API_URL || ONLINE_BACKEND_URL;
 
 const defaultSettings: UserSettings = {
   speechRate: 1.0,

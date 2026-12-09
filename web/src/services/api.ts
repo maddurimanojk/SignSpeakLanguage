@@ -22,11 +22,13 @@ function getRuntimeOrigin(): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin.replace(/\/+$/, '');
   }
-  return LOCALHOST_BACKEND_URL;
+  return ONLINE_BACKEND_URL;
 }
 
 const DEFAULT_BACKEND_URL =
-  import.meta.env.VITE_API_URL || (typeof window !== 'undefined' ? getRuntimeOrigin() : LOCALHOST_BACKEND_URL);
+  import.meta.env.VITE_ONLINE_API_URL ||
+  import.meta.env.VITE_API_URL ||
+  (typeof window !== 'undefined' ? getRuntimeOrigin() : ONLINE_BACKEND_URL);
 
 export function getBackendUrl(): string {
   const saved = localStorage.getItem('signspeak_backend_url');
@@ -51,17 +53,26 @@ export function isInternetOnline(): boolean {
 export async function fetchBackendHealth(
   urlOverride?: string
 ): Promise<{ isAvailable: boolean; info: BackendHealthResponse | null; error?: string; latencyMs?: number; activeUrl?: string }> {
+  // Strictly stay offline whenever network is unavailable
+  if (!isInternetOnline()) {
+    return {
+      isAvailable: false,
+      info: null,
+      error: 'Offline: No network/internet connection available.',
+    };
+  }
+
   const rawPrimary = urlOverride || getBackendUrl();
   const primary = sanitizeBackendUrl(rawPrimary);
   const origin = getRuntimeOrigin();
 
   const candidates = isLocalBackendUrl(primary)
-    ? Array.from(new Set([primary, origin, 'http://127.0.0.1:8000', 'http://localhost:8000']))
-    : Array.from(new Set([primary, ONLINE_BACKEND_URL, origin, 'http://127.0.0.1:8000']));
+    ? Array.from(new Set([primary, origin, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL]))
+    : Array.from(new Set([primary, ONLINE_BACKEND_URL, origin]));
 
   const probeUrl = async (url: string) => {
     const controller = new AbortController();
-    const timeoutMs = isLocalBackendUrl(url) ? 1500 : 5000;
+    const timeoutMs = isLocalBackendUrl(url) ? 1800 : 5000;
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     const start = performance.now();
 
@@ -87,7 +98,6 @@ export async function fetchBackendHealth(
     }
   };
 
-  // Try primary first if non-local, or race local candidates; always fall back to local if remote fails
   try {
     const fastest = await probeUrl(primary);
     setBackendUrl(fastest.url);
@@ -98,6 +108,14 @@ export async function fetchBackendHealth(
       activeUrl: fastest.url,
     };
   } catch {
+    if (!isInternetOnline()) {
+      return {
+        isAvailable: false,
+        info: null,
+        error: 'Offline: Network disconnected.',
+      };
+    }
+
     const firstFulfilled = <T,>(promises: Promise<T>[]): Promise<T> =>
       new Promise((resolve, reject) => {
         let rejections = 0;
@@ -122,13 +140,14 @@ export async function fetchBackendHealth(
       return {
         isAvailable: false,
         info: null,
-        error: `Unable to reach AI server at ${primary}.`,
+        error: `Unable to reach AI server at ${primary}. Check internet connection.`,
       };
     }
   }
 }
 
 export async function predictLandmarks(landmarks: number[][], urlOverride?: string): Promise<PredictionResponse | null> {
+  if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
   try {
     const response = await fetch(`${targetUrl}/predict`, {
@@ -136,10 +155,7 @@ export async function predictLandmarks(landmarks: number[][], urlOverride?: stri
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ landmarks, timestamp: new Date().toISOString() }),
     });
-
-    if (response.ok) {
-      return await response.json();
-    }
+    if (response.ok) return await response.json();
     return null;
   } catch (err) {
     console.error('API Prediction error:', err);
@@ -148,6 +164,7 @@ export async function predictLandmarks(landmarks: number[][], urlOverride?: stri
 }
 
 export async function predictSequence(sequence: number[][][], urlOverride?: string): Promise<PredictionResponse | null> {
+  if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
   try {
     const response = await fetch(`${targetUrl}/predict/sequence`, {
@@ -155,10 +172,7 @@ export async function predictSequence(sequence: number[][][], urlOverride?: stri
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sequence, timestamp: new Date().toISOString() }),
     });
-
-    if (response.ok) {
-      return await response.json();
-    }
+    if (response.ok) return await response.json();
     return null;
   } catch (err) {
     console.error('API Sequence Prediction error:', err);
@@ -167,6 +181,7 @@ export async function predictSequence(sequence: number[][][], urlOverride?: stri
 }
 
 export async function predictImage(imageBase64: string, urlOverride?: string): Promise<PredictionResponse | null> {
+  if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
   try {
     const response = await fetch(`${targetUrl}/predict/image`, {
@@ -174,10 +189,7 @@ export async function predictImage(imageBase64: string, urlOverride?: string): P
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image: imageBase64, timestamp: new Date().toISOString() }),
     });
-
-    if (response.ok) {
-      return await response.json();
-    }
+    if (response.ok) return await response.json();
     return null;
   } catch (err) {
     console.error('API Image Prediction error:', err);
@@ -189,6 +201,7 @@ export async function pushPhoneCameraFrame(
   imageBase64: string,
   urlOverride?: string
 ): Promise<{ status: string; frame_id: number; prediction: PredictionResponse } | null> {
+  if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
   try {
     const response = await fetch(`${targetUrl}/camera/push`, {
@@ -206,6 +219,7 @@ export async function pushPhoneCameraFrame(
 export async function fetchLatestPhoneCameraFrame(
   urlOverride?: string
 ): Promise<{ active: boolean; frame_id: number; image: string; prediction: PredictionResponse | null } | null> {
+  if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
   try {
     const response = await fetch(`${targetUrl}/camera/latest`, { method: 'GET' });
@@ -217,6 +231,7 @@ export async function fetchLatestPhoneCameraFrame(
 }
 
 export async function clearPhoneCameraFrame(urlOverride?: string): Promise<void> {
+  if (!isInternetOnline()) return;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
   try {
     await fetch(`${targetUrl}/camera/clear`, { method: 'POST' });
@@ -229,6 +244,7 @@ export async function fetchDatasetSamplePrediction(
   index: number,
   urlOverride?: string
 ): Promise<(PredictionResponse & { expected_sign?: string; sample_file?: string; total_samples?: number }) | null> {
+  if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
   try {
     const response = await fetch(`${targetUrl}/samples/sequence/${index}`, { method: 'GET' });

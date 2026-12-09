@@ -1,9 +1,46 @@
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
+const { exec } = require('child_process');
 const env = require('./config/env');
 const { initDatabase } = require('./db/repository');
 const { createApp } = require('./app');
+
+function openBrowser(url) {
+  if (process.platform === 'win32') {
+    exec(`start "" "${url}"`);
+  } else if (process.platform === 'darwin') {
+    exec(`open "${url}"`);
+  } else {
+    exec(`xdg-open "${url}"`);
+  }
+}
+
+function listenWithFallback(server, startPort, maxAttempts = 5) {
+  return new Promise((resolve, reject) => {
+    let currentPort = startPort;
+    let attempts = 0;
+
+    const tryListen = () => {
+      server.once('error', (err) => {
+        if (err.code === 'EADDRINUSE' && attempts < maxAttempts) {
+          attempts += 1;
+          currentPort += 1;
+          console.warn(`Port ${currentPort - 1} is already in use, trying port ${currentPort}...`);
+          tryListen();
+        } else {
+          reject(err);
+        }
+      });
+
+      server.listen(currentPort, '0.0.0.0', () => {
+        resolve(currentPort);
+      });
+    };
+
+    tryListen();
+  });
+}
 
 async function startServer() {
   const dbMode = await initDatabase();
@@ -23,9 +60,14 @@ async function startServer() {
     server = http.createServer(app);
   }
 
-  server.listen(env.PORT, () => {
-    console.log(`Secure E-Commerce Server listening on ${protocol}://localhost:${env.PORT} (DB mode: ${dbMode})`);
-  });
+  const actualPort = await listenWithFallback(server, env.PORT);
+  const url = `${protocol}://127.0.0.1:${actualPort}`;
+  console.log(`Secure E-Commerce Server listening on ${url} (DB mode: ${dbMode})`);
+  console.log(`Also reachable at ${protocol}://localhost:${actualPort}`);
+
+  if (process.argv.includes('--open')) {
+    openBrowser(url);
+  }
 }
 
 startServer().catch((err) => {

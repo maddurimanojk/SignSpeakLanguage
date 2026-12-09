@@ -19,13 +19,16 @@ except ImportError:
     mp = None
 
 
+_SHARED_HAND_LANDMARKER = None
+
+
 class InferenceService:
     def __init__(self):
         self.model = None
+        self._predict_fn = None
         self.inference_mode = "UNINITIALIZED"
         self.model_name = ""
         self.class_names = list(settings.SIGNS_EXTERNAL)
-        self._hand_landmarker = None
         self._load_model()
 
     def _resolve_model_path(self, configured_path: str, filename: str) -> Path:
@@ -67,10 +70,16 @@ class InferenceService:
 
         for path, mode in candidates:
             if path.exists():
-                self.model = tf.keras.models.load_model(str(path))
+                self.model = tf.keras.models.load_model(str(path), compile=False)
                 self.inference_mode = mode
                 self.model_name = path.name
                 self._assign_classes_for_model(mode)
+                self._predict_fn = tf.function(
+                    lambda x: self.model(x, training=False),
+                    reduce_retracing=True,
+                )
+                # Warm up graph once so first live request has zero retracing delay
+                _ = self._predict_fn(tf.zeros((1, 15, 42), dtype=tf.float32))
                 print(f"Loaded {mode} from {path} ({len(self.class_names)} classes)")
                 return
 
@@ -79,8 +88,9 @@ class InferenceService:
         )
 
     def _get_hand_landmarker(self):
-        if self._hand_landmarker is not None:
-            return self._hand_landmarker
+        global _SHARED_HAND_LANDMARKER
+        if _SHARED_HAND_LANDMARKER is not None:
+            return _SHARED_HAND_LANDMARKER
         if mp is None or cv2 is None:
             return None
 
@@ -97,28 +107,29 @@ class InferenceService:
             min_hand_presence_confidence=0.45,
             min_tracking_confidence=0.45,
         )
-        self._hand_landmarker = mp.tasks.vision.HandLandmarker.create_from_options(options)
-        return self._hand_landmarker
+        _SHARED_HAND_LANDMARKER = mp.tasks.vision.HandLandmarker.create_from_options(options)
+        return _SHARED_HAND_LANDMARKER
 
-    def predict_frame(self, landmarks_list: list) -> dict:
-        if landmarks_list is None or len(landmarks_list) == 0:
-            return {
-                "sign": "NO_HAND_DETECTED",
-                "confidence": 0.0,
-                "is_valid": False,
-                "hand_detected": False,
-                "inference_mode": self.inference_mode,
-                "all_probabilities": {},
-            }
+    def _empty_result(self, include_landmarks: bool = False, message: str = "") -> dict:
+        res = {
+            "sign": "NO_HAND_DETECTED",
+            "confidence": 0.0,
+            "is_valid": False,
+            "hand_detected": False,
+            "inference_mode": self.inference_mode,
+            "all_probabilities": {},
+        }
+        if include_landmarks:
+            res["landmarks"] = []
+        if message:
+            res["message"] = message
+        return res
 
-        if self.model is None:
+    def _run_tensor_inference(self, input_tensor: np.ndarray) -> dict:
+        if self.model is None or self._predict_fn is None:
             raise RuntimeError("Trained Keras model is not loaded.")
 
-        norm_feats = normalize_landmarks(landmarks_list)
-        seq_tensor = np.tile(norm_feats, (15, 1)).astype(np.float32)
-        input_tensor = np.expand_dims(seq_tensor, axis=0)
-
-        preds = self.model.predict(input_tensor, verbose=0)[0]
+        preds = self._predict_fn(tf.convert_to_tensor(input_tensor, dtype=tf.float32)).numpy()[0]
         top_idx = int(np.argmax(preds))
         confidence = float(preds[top_idx])
         sign = self.class_names[top_idx] if top_idx < len(self.class_names) else "UNKNOWN"
@@ -134,56 +145,30 @@ class InferenceService:
                 for i in range(min(len(preds), len(self.class_names)))
             },
         }
+
+    def predict_frame(self, landmarks_list: list) -> dict:
+        if landmarks_list is None or len(landmarks_list) == 0:
+            return self._empty_result()
+
+        norm_feats = normalize_landmarks(landmarks_list)
+        seq_tensor = np.tile(norm_feats, (15, 1)).astype(np.float32)
+        input_tensor = np.expand_dims(seq_tensor, axis=0)
+        return self._run_tensor_inference(input_tensor)
 
     def predict_landmarks(self, landmarks_list: list) -> dict:
         return self.predict_frame(landmarks_list)
 
     def predict_sequence(self, sequence_landmarks: list) -> dict:
         if sequence_landmarks is None or len(sequence_landmarks) == 0:
-            return {
-                "sign": "NO_HAND_DETECTED",
-                "confidence": 0.0,
-                "is_valid": False,
-                "hand_detected": False,
-                "inference_mode": self.inference_mode,
-                "all_probabilities": {},
-            }
-
-        if self.model is None:
-            raise RuntimeError("Trained Keras model is not loaded.")
+            return self._empty_result()
 
         processed_seq = preprocess_sequence(sequence_landmarks, seq_length=15)
         input_tensor = np.expand_dims(processed_seq, axis=0)
-
-        preds = self.model.predict(input_tensor, verbose=0)[0]
-        top_idx = int(np.argmax(preds))
-        confidence = float(preds[top_idx])
-        sign = self.class_names[top_idx] if top_idx < len(self.class_names) else "UNKNOWN"
-
-        return {
-            "sign": sign,
-            "confidence": confidence,
-            "is_valid": True,
-            "hand_detected": True,
-            "inference_mode": self.inference_mode,
-            "all_probabilities": {
-                self.class_names[i]: float(preds[i])
-                for i in range(min(len(preds), len(self.class_names)))
-            },
-        }
+        return self._run_tensor_inference(input_tensor)
 
     def predict_image_base64(self, image_b64: str) -> dict:
         if not image_b64:
-            return {
-                "sign": "NO_HAND_DETECTED",
-                "confidence": 0.0,
-                "is_valid": False,
-                "hand_detected": False,
-                "landmarks": [],
-                "inference_mode": self.inference_mode,
-                "all_probabilities": {},
-                "message": "Empty image payload.",
-            }
+            return self._empty_result(include_landmarks=True, message="Empty image payload.")
 
         landmarker = self._get_hand_landmarker()
         if landmarker is None or cv2 is None or mp is None:
@@ -201,16 +186,10 @@ class InferenceService:
         results = landmarker.detect(mp_image)
 
         if not results.hand_landmarks:
-            return {
-                "sign": "NO_HAND_DETECTED",
-                "confidence": 0.0,
-                "is_valid": False,
-                "hand_detected": False,
-                "landmarks": [],
-                "inference_mode": self.inference_mode,
-                "all_probabilities": {},
-                "message": "No hand detected in frame. Position one hand clearly in front of the camera.",
-            }
+            return self._empty_result(
+                include_landmarks=True,
+                message="No hand detected in frame. Position one hand clearly in front of the camera.",
+            )
 
         hand_lm = results.hand_landmarks[0]
         raw_landmarks = [[float(lm.x), float(lm.y)] for lm in hand_lm]

@@ -41,39 +41,60 @@ export async function fetchBackendHealth(
     ? Array.from(new Set([primary, 'http://127.0.0.1:8000', 'http://localhost:8000']))
     : [primary];
 
-  for (const url of candidates) {
-    try {
-      const controller = new AbortController();
-      const timeoutMs = isLocalBackendUrl(url) ? 3000 : 8000;
-      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-      const start = performance.now();
+  const probeUrl = async (url: string) => {
+    const controller = new AbortController();
+    const timeoutMs = isLocalBackendUrl(url) ? 1500 : 6000;
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    const start = performance.now();
 
+    try {
       const response = await fetch(`${url}/health`, {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
       });
-
       clearTimeout(timeoutId);
       const latencyMs = Math.round(performance.now() - start);
-
       if (response.ok) {
         const data: BackendHealthResponse = await response.json();
-        if (!urlOverride || isLocalBackendUrl(urlOverride)) {
-          setBackendUrl(url);
-        }
-        return { isAvailable: true, info: data, latencyMs, activeUrl: url };
+        return { url, data, latencyMs };
       }
-    } catch {
-      // Try next candidate
+      throw new Error(`HTTP ${response.status}`);
+    } catch (err) {
+      clearTimeout(timeoutId);
+      throw err;
     }
-  }
-
-  return {
-    isAvailable: false,
-    info: null,
-    error: `Unable to reach AI server at ${primary}.`,
   };
+
+  const firstFulfilled = <T,>(promises: Promise<T>[]): Promise<T> =>
+    new Promise((resolve, reject) => {
+      let rejections = 0;
+      promises.forEach((p) =>
+        p.then(resolve).catch(() => {
+          rejections += 1;
+          if (rejections === promises.length) reject(new Error('All probes failed'));
+        })
+      );
+    });
+
+  try {
+    const fastest = await firstFulfilled(candidates.map(probeUrl));
+    if (!urlOverride || isLocalBackendUrl(urlOverride)) {
+      setBackendUrl(fastest.url);
+    }
+    return {
+      isAvailable: true,
+      info: fastest.data,
+      latencyMs: fastest.latencyMs,
+      activeUrl: fastest.url,
+    };
+  } catch {
+    return {
+      isAvailable: false,
+      info: null,
+      error: `Unable to reach AI server at ${primary}.`,
+    };
+  }
 }
 
 export async function predictLandmarks(landmarks: number[][], urlOverride?: string): Promise<PredictionResponse | null> {

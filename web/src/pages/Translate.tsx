@@ -66,7 +66,8 @@ export const Translate: React.FC = () => {
   const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loopActiveRef = useRef<boolean>(false);
   const inFlightRef = useRef<boolean>(false);
   const backendAvailableRef = useRef<boolean>(false);
   const settingsRef = useRef(settings);
@@ -212,45 +213,53 @@ export const Translate: React.FC = () => {
   );
 
   const startInferenceLoop = useCallback(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
+    if (intervalRef.current) clearTimeout(intervalRef.current);
+    loopActiveRef.current = true;
 
-    intervalRef.current = setInterval(async () => {
-      if (!streamRef.current || !videoRef.current || !backendAvailableRef.current || inFlightRef.current) {
-        return;
+    const tick = async () => {
+      if (!loopActiveRef.current) return;
+
+      if (streamRef.current && videoRef.current && backendAvailableRef.current && !inFlightRef.current) {
+        const video = videoRef.current;
+        if (video.readyState >= 2 && video.videoWidth > 0) {
+          let canvas = captureCanvasRef.current;
+          if (!canvas) {
+            canvas = document.createElement('canvas');
+            captureCanvasRef.current = canvas;
+          }
+
+          canvas.width = 256;
+          canvas.height = 192;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imageBase64 = canvas.toDataURL('image/jpeg', 0.7);
+
+            inFlightRef.current = true;
+            try {
+              const res = await predictImage(imageBase64, settingsRef.current.backendUrl);
+              handlePredictionResponse(res);
+            } catch (e) {
+              console.error('Inference frame error:', e);
+            } finally {
+              inFlightRef.current = false;
+            }
+          }
+        }
       }
 
-      const video = videoRef.current;
-      if (video.readyState < 2 || video.videoWidth === 0) return;
-
-      let canvas = captureCanvasRef.current;
-      if (!canvas) {
-        canvas = document.createElement('canvas');
-        captureCanvasRef.current = canvas;
+      if (loopActiveRef.current) {
+        intervalRef.current = setTimeout(tick, 140);
       }
+    };
 
-      canvas.width = 320;
-      canvas.height = 240;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const imageBase64 = canvas.toDataURL('image/jpeg', 0.8);
-
-      inFlightRef.current = true;
-      try {
-        const res = await predictImage(imageBase64, settingsRef.current.backendUrl);
-        handlePredictionResponse(res);
-      } catch (e) {
-        console.error('Inference frame error:', e);
-      } finally {
-        inFlightRef.current = false;
-      }
-    }, 650);
+    intervalRef.current = setTimeout(tick, 50);
   }, [handlePredictionResponse]);
 
   const stopCamera = useCallback(() => {
+    loopActiveRef.current = false;
     if (intervalRef.current) {
-      clearInterval(intervalRef.current);
+      clearTimeout(intervalRef.current);
       intervalRef.current = null;
     }
     if (streamRef.current) {
@@ -305,8 +314,8 @@ export const Translate: React.FC = () => {
         setCameraState('active');
         setCameraError(null);
         announce('Camera access active. Real-time sign recognition started.');
-        await refreshDevices();
-        await checkBackend();
+        refreshDevices();
+        checkBackend();
         startInferenceLoop();
       } catch (err: any) {
         console.error('Camera access error:', err);

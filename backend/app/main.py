@@ -1,18 +1,26 @@
 import os
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from app.utils.config import settings
 from app.routes import health, prediction, feedback, session
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
-    description="FastAPI Backend for SignSpeak AI - Real-time ISL to Speech Translation"
+    description="FastAPI Backend for SignSpeak AI - Real-time ISL to Speech Translation",
 )
 
 # Production CORS configuration
 origins = settings.ALLOWED_ORIGINS if settings.ALLOWED_ORIGINS else ["*"]
-local_origins = ["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:8000", "http://127.0.0.1:8000"]
+local_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
 all_origins = list(set(origins + local_origins))
 
 app.add_middleware(
@@ -30,16 +38,41 @@ app.include_router(prediction.router, tags=["AI Inference"])
 app.include_router(feedback.router, tags=["Research Feedback"])
 app.include_router(session.router, tags=["User Session"])
 
+WEB_DIST_DIR = Path(__file__).resolve().parents[2] / "web" / "dist"
+WEB_ASSETS_DIR = WEB_DIST_DIR / "assets"
+WEB_INDEX_HTML = WEB_DIST_DIR / "index.html"
+
+if WEB_ASSETS_DIR.exists():
+    app.mount("/assets", StaticFiles(directory=str(WEB_ASSETS_DIR)), name="web-assets")
+
+
 @app.get("/")
-def root():
+def root(request: Request):
+    accept_header = request.headers.get("accept", "")
+    if "text/html" in accept_header and WEB_INDEX_HTML.exists():
+        return FileResponse(str(WEB_INDEX_HTML))
     return {
         "app": settings.PROJECT_NAME,
         "version": settings.VERSION,
         "docs": "/docs",
-        "health": "/health"
+        "health": "/health",
+        "web": "/",
     }
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_spa(full_path: str):
+    if WEB_DIST_DIR.exists():
+        candidate = (WEB_DIST_DIR / full_path).resolve()
+        if str(candidate).startswith(str(WEB_DIST_DIR.resolve())) and candidate.is_file():
+            return FileResponse(str(candidate))
+        if WEB_INDEX_HTML.exists():
+            return FileResponse(str(WEB_INDEX_HTML))
+    raise HTTPException(status_code=404, detail="Not Found")
+
 
 if __name__ == "__main__":
     import uvicorn
+
     port = int(os.getenv("PORT", 8000))
     uvicorn.run("main:app", host="0.0.0.0", port=port, reload=False)

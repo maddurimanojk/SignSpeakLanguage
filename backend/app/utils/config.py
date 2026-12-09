@@ -7,11 +7,15 @@ class Settings:
 
     # Environment & Production settings
     ENV: str = os.getenv("ENV", "development")
+    PUBLIC_ONLINE_URL: str = os.getenv(
+        "PUBLIC_ONLINE_URL",
+        "https://briefs-magnetic-specify-shorts.trycloudflare.com",
+    )
     ALLOWED_ORIGINS: list = [
         o.strip()
         for o in os.getenv(
             "ALLOWED_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8081,https://signspeak-ai.vercel.app,https://signspeak-ai.com",
+            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000,http://localhost:8081,https://signspeak-ai.vercel.app,https://signspeak-ai.com",
         ).split(",")
         if o.strip()
     ]

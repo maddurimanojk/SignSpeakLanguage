@@ -50,6 +50,7 @@ export interface BackendHealthResponse {
   classes_count: number;
   supported_signs_count: number;
   supported_signs: string[];
+  public_url?: string;
 }
 
 export type ConnectionMode = 'localhost' | 'online' | 'custom';

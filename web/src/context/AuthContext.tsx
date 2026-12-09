@@ -49,6 +49,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (savedSettings) {
       try {
         const parsed = JSON.parse(savedSettings);
+        if (parsed.backendUrl && parsed.backendUrl.includes('signspeak-ai-api.onrender.com')) {
+          parsed.backendUrl = ONLINE_BACKEND_URL;
+        }
         const merged = { ...defaultSettings, ...parsed };
         setSettings(merged);
         if (merged.backendUrl) {

@@ -17,36 +17,49 @@ import {
   Type,
   Keyboard,
   Hand,
+  Smartphone,
+  Activity,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   fetchBackendHealth,
   predictImage,
+  fetchLatestPhoneCameraFrame,
+  fetchDatasetSamplePrediction,
   isInternetOnline,
   LOCALHOST_BACKEND_URL,
   ONLINE_BACKEND_URL,
 } from '../services/api';
-import { BackendHealthResponse } from '../types';
+import { BackendHealthResponse, PredictionResponse } from '../types';
 
 const HAND_CONNECTIONS: [number, number][] = [
-  [0, 1], [1, 2], [2, 3], [3, 4],       // Thumb
-  [0, 5], [5, 6], [6, 7], [7, 8],       // Index
-  [0, 9], [9, 10], [10, 11], [11, 12],  // Middle
-  [0, 13], [13, 14], [14, 15], [15, 16],// Ring
-  [0, 17], [17, 18], [18, 19], [19, 20],// Pinky
-  [5, 9], [9, 13], [13, 17],            // Palm
+  [0, 1], [1, 2], [2, 3], [3, 4],
+  [0, 5], [5, 6], [6, 7], [7, 8],
+  [0, 9], [9, 10], [10, 11], [11, 12],
+  [0, 13], [13, 14], [14, 15], [15, 16],
+  [0, 17], [17, 18], [18, 19], [19, 20],
+  [5, 9], [9, 13], [13, 17],
 ];
 
 type CameraState = 'idle' | 'requesting' | 'active' | 'denied' | 'no-camera' | 'error';
+type CameraSource = 'webcam' | 'phone' | 'dataset';
 
 export const Translate: React.FC = () => {
   const { settings, updateSettings, addTranslationRecord } = useAuth();
 
+  const [cameraSource, setCameraSource] = useState<CameraSource>('webcam');
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
   const [cameraState, setCameraState] = useState<CameraState>('idle');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
+
+  const [phoneFrameImg, setPhoneFrameImg] = useState<string>('');
+  const [phoneConnected, setPhoneConnected] = useState<boolean>(false);
+  const [copiedPhoneUrl, setCopiedPhoneUrl] = useState<boolean>(false);
+  const [datasetSampleName, setDatasetSampleName] = useState<string>('');
 
   const [isOnline, setIsOnline] = useState<boolean>(isInternetOnline());
   const [backendAvailable, setBackendAvailable] = useState<boolean>(false);
@@ -69,6 +82,8 @@ export const Translate: React.FC = () => {
   const intervalRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loopActiveRef = useRef<boolean>(false);
   const inFlightRef = useRef<boolean>(false);
+  const lastPhoneFrameIdRef = useRef<number>(0);
+  const datasetIndexRef = useRef<number>(0);
   const backendAvailableRef = useRef<boolean>(false);
   const settingsRef = useRef(settings);
 
@@ -79,6 +94,10 @@ export const Translate: React.FC = () => {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  const activePublicUrl = (backendInfo?.public_url || ONLINE_BACKEND_URL).replace(/\/+$/, '');
+  const phoneCameraUrl = `${activePublicUrl}/camera`;
+  const qrImageSrc = `${settings.backendUrl.replace(/\/+$/, '')}/camera/qr.svg?url=${encodeURIComponent(phoneCameraUrl)}`;
 
   const announce = useCallback((msg: string) => {
     if (settingsRef.current.screenReaderAnnouncements) {
@@ -107,29 +126,18 @@ export const Translate: React.FC = () => {
     backendAvailableRef.current = res.isAvailable;
     if (res.info) setBackendInfo(res.info);
     if (res.latencyMs !== undefined) setBackendLatency(res.latencyMs);
-  }, []);
-
-  const refreshDevices = useCallback(async () => {
-    if (!navigator.mediaDevices?.enumerateDevices) return;
-    try {
-      const all = await navigator.mediaDevices.enumerateDevices();
-      const videoDevices = all.filter((d) => d.kind === 'videoinput');
-      setCameras(videoDevices);
-      if (videoDevices.length > 0 && !selectedDeviceId) {
-        setSelectedDeviceId(videoDevices[0].deviceId);
-      }
-    } catch {
-      // Ignore device enumeration errors prior to permission
+    if (res.activeUrl && res.activeUrl !== settingsRef.current.backendUrl) {
+      updateSettings({ backendUrl: res.activeUrl });
     }
-  }, [selectedDeviceId]);
+  }, [updateSettings]);
 
   const drawHandOverlay = useCallback((landmarks: number[][]) => {
     const canvas = overlayCanvasRef.current;
     const video = videoRef.current;
-    if (!canvas || !video) return;
+    if (!canvas) return;
 
-    const width = video.videoWidth || 640;
-    const height = video.videoHeight || 480;
+    const width = video?.videoWidth || canvas.clientWidth || 640;
+    const height = video?.videoHeight || canvas.clientHeight || 360;
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -167,7 +175,7 @@ export const Translate: React.FC = () => {
   }, []);
 
   const handlePredictionResponse = useCallback(
-    (res: Awaited<ReturnType<typeof predictImage>>) => {
+    (res: PredictionResponse | null) => {
       if (!res) return;
 
       const detected = Boolean(res.hand_detected && res.is_valid);
@@ -212,7 +220,28 @@ export const Translate: React.FC = () => {
     [announce, drawHandOverlay, speakText]
   );
 
-  const startInferenceLoop = useCallback(() => {
+  const stopAllStreams = useCallback(() => {
+    loopActiveRef.current = false;
+    if (intervalRef.current) {
+      clearTimeout(intervalRef.current);
+      intervalRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    drawHandOverlay([]);
+    setIsTranslating(false);
+    setPhoneConnected(false);
+    setPhoneFrameImg('');
+    setHandDetected(false);
+    setDatasetSampleName('');
+  }, [drawHandOverlay]);
+
+  const startWebcamLoop = useCallback(() => {
     if (intervalRef.current) clearTimeout(intervalRef.current);
     loopActiveRef.current = true;
 
@@ -256,32 +285,98 @@ export const Translate: React.FC = () => {
     intervalRef.current = setTimeout(tick, 50);
   }, [handlePredictionResponse]);
 
-  const stopCamera = useCallback(() => {
-    loopActiveRef.current = false;
-    if (intervalRef.current) {
-      clearTimeout(intervalRef.current);
-      intervalRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    drawHandOverlay([]);
-    setIsTranslating(false);
-    setCameraState('idle');
-    setHandDetected(false);
-    announce('Camera translation stopped');
-  }, [announce, drawHandOverlay]);
+  const startPhoneBridgeLoop = useCallback(() => {
+    stopAllStreams();
+    setCameraSource('phone');
+    setIsTranslating(true);
+    setCameraState('active');
+    setCameraError(null);
+    loopActiveRef.current = true;
 
-  const startCamera = useCallback(
+    const tick = async () => {
+      if (!loopActiveRef.current) return;
+      if (!inFlightRef.current) {
+        inFlightRef.current = true;
+        try {
+          const res = await fetchLatestPhoneCameraFrame(settingsRef.current.backendUrl);
+          if (res && res.active && res.image) {
+            setPhoneConnected(true);
+            setPhoneFrameImg(res.image);
+            if (res.frame_id !== lastPhoneFrameIdRef.current && res.prediction) {
+              lastPhoneFrameIdRef.current = res.frame_id;
+              handlePredictionResponse(res.prediction);
+            }
+          } else {
+            setPhoneConnected(false);
+          }
+        } finally {
+          inFlightRef.current = false;
+        }
+      }
+      if (loopActiveRef.current) {
+        intervalRef.current = setTimeout(tick, 180);
+      }
+    };
+
+    intervalRef.current = setTimeout(tick, 60);
+  }, [handlePredictionResponse, stopAllStreams]);
+
+  const startRealDatasetStream = useCallback(() => {
+    stopAllStreams();
+    setCameraSource('dataset');
+    setIsTranslating(true);
+    setCameraState('active');
+    setCameraError(null);
+    loopActiveRef.current = true;
+    announce('Live Real-Data Hand Stream started.');
+
+    const tick = async () => {
+      if (!loopActiveRef.current) return;
+      if (!inFlightRef.current) {
+        inFlightRef.current = true;
+        try {
+          const idx = datasetIndexRef.current;
+          datasetIndexRef.current += 1;
+          const res = await fetchDatasetSamplePrediction(idx, settingsRef.current.backendUrl);
+          if (res) {
+            setDatasetSampleName(res.sample_file || `Sample #${idx + 1}`);
+            handlePredictionResponse(res);
+          }
+        } finally {
+          inFlightRef.current = false;
+        }
+      }
+      if (loopActiveRef.current) {
+        intervalRef.current = setTimeout(tick, 1300);
+      }
+    };
+
+    intervalRef.current = setTimeout(tick, 50);
+  }, [announce, handlePredictionResponse, stopAllStreams]);
+
+  const refreshDevices = useCallback(async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const videoDevices = all.filter((d) => d.kind === 'videoinput');
+      setCameras(videoDevices);
+      if (videoDevices.length > 0 && !selectedDeviceId) {
+        setSelectedDeviceId(videoDevices[0].deviceId);
+      }
+    } catch {
+      // Ignore
+    }
+  }, [selectedDeviceId]);
+
+  const startWebcam = useCallback(
     async (deviceOverride?: string) => {
+      stopAllStreams();
+      setCameraSource('webcam');
+
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraState('error');
         setCameraError(
-          'Browser camera API is unavailable. Please open the app on http://localhost:5173 or HTTPS.'
+          'Browser camera API is unavailable here. Use Phone Camera (Wireless) or Live Hand Stream below.'
         );
         return;
       }
@@ -290,10 +385,6 @@ export const Translate: React.FC = () => {
       setCameraError(null);
 
       try {
-        if (streamRef.current) {
-          streamRef.current.getTracks().forEach((t) => t.stop());
-        }
-
         const deviceToUse = deviceOverride ?? selectedDeviceId;
         const videoConstraints: MediaTrackConstraints = deviceToUse
           ? { deviceId: { exact: deviceToUse }, width: { ideal: 1280 }, height: { ideal: 720 } }
@@ -316,7 +407,7 @@ export const Translate: React.FC = () => {
         announce('Camera access active. Real-time sign recognition started.');
         refreshDevices();
         checkBackend();
-        startInferenceLoop();
+        startWebcamLoop();
       } catch (err: any) {
         console.error('Camera access error:', err);
         setIsTranslating(false);
@@ -324,28 +415,26 @@ export const Translate: React.FC = () => {
         if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
           setCameraState('denied');
           setCameraError(
-            'Camera permission was denied. Click the camera icon in your browser address bar, allow camera access, and click Retry.'
+            'Camera permission was denied. Allow camera access in your browser, or connect via Phone Camera / Live Hand Stream.'
           );
         } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
           setCameraState('no-camera');
           setCameraError(
-            'No webcam was detected on this device. Connect a camera or use "Upload Hand Image" below to test real AI recognition.'
+            'No physical webcam is attached to this PC. Use Wireless Phone Camera or Live Hand Stream (A–K) below for live connected translation!'
           );
         } else if (name === 'NotReadableError' || name === 'TrackStartError') {
           setCameraState('error');
-          setCameraError(
-            'Your camera is currently in use by another application (e.g. Zoom/Teams). Close the other app and click Retry.'
-          );
+          setCameraError('Your camera is busy in another app. Close the other app or use Phone Camera.');
         } else {
           setCameraState('error');
-          setCameraError(err?.message || 'Unable to access camera. Check browser permissions and retry.');
+          setCameraError(err?.message || 'Unable to access PC webcam.');
         }
       }
     },
-    [announce, checkBackend, refreshDevices, selectedDeviceId, startInferenceLoop]
+    [announce, checkBackend, refreshDevices, selectedDeviceId, startWebcamLoop, stopAllStreams]
   );
 
-  // Check backend, devices, and existing camera permissions on mount
+  // Mount lifecycle
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
@@ -356,27 +445,29 @@ export const Translate: React.FC = () => {
     checkBackend();
     refreshDevices();
 
-    if (navigator.permissions && navigator.permissions.query) {
-      navigator.permissions
-        .query({ name: 'camera' as PermissionName })
-        .then((status) => {
-          if (status.state === 'granted') {
-            startCamera();
-          }
-        })
-        .catch(() => {
-          // Ignore browsers that do not support camera permission queries
-        });
-    }
+    // Check if phone camera is already actively streaming, or if PC webcam permission is granted
+    fetchLatestPhoneCameraFrame(settingsRef.current.backendUrl).then((res) => {
+      if (res && res.active) {
+        startPhoneBridgeLoop();
+      } else if (navigator.permissions?.query) {
+        navigator.permissions
+          .query({ name: 'camera' as PermissionName })
+          .then((status) => {
+            if (status.state === 'granted') {
+              startWebcam();
+            }
+          })
+          .catch(() => {});
+      }
+    });
 
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
-      stopCamera();
+      stopAllStreams();
     };
   }, []);
 
-  // Re-check backend whenever settings.backendUrl changes
   useEffect(() => {
     checkBackend(settings.backendUrl);
   }, [settings.backendUrl, checkBackend]);
@@ -401,15 +492,14 @@ export const Translate: React.FC = () => {
     setTimeout(() => setSavedSuccessMessage(null), 3500);
   }, [addTranslationRecord, announce, currentConfidence, sentenceWords]);
 
-  // Keyboard shortcuts for accessibility
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
       const key = e.key.toLowerCase();
       if (key === 's') {
         e.preventDefault();
-        if (isTranslating) stopCamera();
-        else startCamera();
+        if (isTranslating) stopAllStreams();
+        else startWebcam();
       } else if (key === 'v') {
         e.preventDefault();
         if (sentenceWords.length > 0) speakText(sentenceWords.join(' '));
@@ -423,7 +513,7 @@ export const Translate: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSaveToHistory, isTranslating, sentenceWords, speakText, startCamera, stopCamera]);
+  }, [handleSaveToHistory, isTranslating, sentenceWords, speakText, startWebcam, stopAllStreams]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -439,13 +529,18 @@ export const Translate: React.FC = () => {
   };
 
   const switchConnectionMode = (mode: 'localhost' | 'online') => {
-    const nextUrl = mode === 'online' ? ONLINE_BACKEND_URL : LOCALHOST_BACKEND_URL;
+    const nextUrl = mode === 'online' ? activePublicUrl : LOCALHOST_BACKEND_URL;
     updateSettings({ connectionMode: mode, backendUrl: nextUrl });
+  };
+
+  const copyPhoneLink = () => {
+    navigator.clipboard?.writeText(phoneCameraUrl);
+    setCopiedPhoneUrl(true);
+    setTimeout(() => setCopiedPhoneUrl(false), 2000);
   };
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Screen reader live region */}
       <div className="sr-only" aria-live="polite" role="status">
         {announcement}
       </div>
@@ -461,7 +556,6 @@ export const Translate: React.FC = () => {
           </p>
         </div>
 
-        {/* Network, Connection Mode & AI Backend Indicators */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div
             className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border ${
@@ -474,7 +568,6 @@ export const Translate: React.FC = () => {
             {isOnline ? 'Internet Online' : 'Offline'}
           </div>
 
-          {/* Connection Switcher: Localhost vs Online Mode */}
           <div
             role="group"
             aria-label="Backend Connection Mode"
@@ -523,10 +616,10 @@ export const Translate: React.FC = () => {
         </div>
       </div>
 
-      {/* Accessibility Quick Bar */}
+      {/* Accessibility Quick Bar & Source Switcher */}
       <div
         role="region"
-        aria-label="Quick Accessibility Options"
+        aria-label="Quick Accessibility & Camera Source Options"
         className="glass-panel px-5 py-3 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-3"
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -580,30 +673,124 @@ export const Translate: React.FC = () => {
 
       {/* Main Viewport Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left 2 Columns: Video Feed + Landmarks */}
+        {/* Left 2 Columns: Video / Phone / Live Hand Feed */}
         <div className="lg:col-span-2 space-y-4">
+          {/* Camera Source Tabs */}
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => startWebcam()}
+              className={`py-2.5 px-3 rounded-2xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all ${
+                cameraSource === 'webcam'
+                  ? 'bg-cyan-500/15 border-cyan-400 text-cyan-300'
+                  : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+              }`}
+            >
+              <Camera className="w-4 h-4" />
+              PC Webcam
+            </button>
+
+            <button
+              type="button"
+              onClick={startPhoneBridgeLoop}
+              className={`py-2.5 px-3 rounded-2xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all ${
+                cameraSource === 'phone'
+                  ? 'bg-cyan-500/15 border-cyan-400 text-cyan-300'
+                  : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+              }`}
+            >
+              <Smartphone className="w-4 h-4" />
+              Phone Camera (Wireless)
+            </button>
+
+            <button
+              type="button"
+              onClick={startRealDatasetStream}
+              className={`py-2.5 px-3 rounded-2xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all ${
+                cameraSource === 'dataset'
+                  ? 'bg-cyan-500/15 border-cyan-400 text-cyan-300'
+                  : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+              }`}
+            >
+              <Activity className="w-4 h-4" />
+              Live Hand Stream (A–K)
+            </button>
+          </div>
+
           <div className="relative aspect-video bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-2xl flex items-center justify-center">
+            {/* PC Webcam Video */}
             <video
               ref={videoRef}
               playsInline
               muted
               aria-label="Live sign language camera feed"
-              className={`w-full h-full object-cover ${isTranslating ? 'block' : 'hidden'}`}
+              className={`w-full h-full object-cover ${isTranslating && cameraSource === 'webcam' ? 'block' : 'hidden'}`}
             />
 
+            {/* Wireless Phone Camera Video Frame */}
+            {isTranslating && cameraSource === 'phone' && phoneConnected && phoneFrameImg && (
+              <img
+                src={phoneFrameImg}
+                alt="Live wireless phone camera feed"
+                className="w-full h-full object-contain bg-slate-950"
+              />
+            )}
+
+            {/* Waiting for Phone Camera Pairing UI */}
+            {isTranslating && cameraSource === 'phone' && !phoneConnected && (
+              <div className="p-6 text-center space-y-4 max-w-lg">
+                <div className="flex flex-col sm:flex-row items-center gap-5 bg-slate-950/90 p-5 rounded-2xl border border-slate-800">
+                  <img
+                    src={qrImageSrc}
+                    alt="QR Code to open Phone Camera"
+                    className="w-32 h-32 rounded-xl bg-white p-1.5 shrink-0"
+                  />
+                  <div className="text-left space-y-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-cyan-400 uppercase">
+                      <Smartphone className="w-4 h-4" />
+                      Scan QR or Open on Phone
+                    </span>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Open this live HTTPS link on your phone to use your phone's camera wirelessly:
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={phoneCameraUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-mono text-emerald-400 underline break-all"
+                      >
+                        {phoneCameraUrl}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={copyPhoneLink}
+                        className="p-1.5 rounded-lg bg-slate-800 text-slate-200 hover:text-white shrink-0"
+                        title="Copy Phone Camera Link"
+                      >
+                        {copiedPhoneUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Hand Landmark Skeleton Canvas Overlay */}
             <canvas
               ref={overlayCanvasRef}
               aria-hidden="true"
-              className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${isTranslating ? 'block' : 'hidden'}`}
+              className={`absolute inset-0 w-full h-full object-contain pointer-events-none ${isTranslating ? 'block' : 'hidden'}`}
             />
 
+            {/* Idle / No Physical Webcam Screen */}
             {!isTranslating && (
-              <div className="text-center p-8 space-y-4 max-w-md">
-                <div className="w-16 h-16 rounded-full bg-slate-800 text-cyan-400 flex items-center justify-center mx-auto border border-slate-700">
+              <div className="text-center p-6 sm:p-8 space-y-4 max-w-lg">
+                <div className="w-14 h-14 rounded-full bg-slate-800 text-cyan-400 flex items-center justify-center mx-auto border border-slate-700">
                   {cameraState === 'denied' || cameraState === 'no-camera' || cameraState === 'error' ? (
-                    <AlertTriangle className="w-8 h-8 text-amber-400" aria-hidden="true" />
+                    <AlertTriangle className="w-7 h-7 text-amber-400" aria-hidden="true" />
                   ) : (
-                    <Camera className="w-8 h-8" aria-hidden="true" />
+                    <Camera className="w-7 h-7" aria-hidden="true" />
                   )}
                 </div>
 
@@ -614,25 +801,43 @@ export const Translate: React.FC = () => {
                       : cameraState === 'denied'
                       ? 'Camera Permission Blocked'
                       : cameraState === 'no-camera'
-                      ? 'No Webcam Detected'
+                      ? 'No Physical PC Webcam Found'
                       : cameraState === 'error'
                       ? 'Camera Access Issue'
-                      : 'Ready to Enable Live Camera'}
+                      : 'Choose Camera or Live Hand Feed'}
                   </h2>
                   <p className="text-xs text-slate-300 leading-relaxed">
                     {cameraError ||
-                      'Click "Enable & Start Camera" below to capture live hand landmarks for real-time TensorFlow ISL translation, or upload a hand sign photo.'}
+                      'Use your PC Webcam, connect your Phone Camera wirelessly over HTTPS, or start the Live Real-Data Hand Stream (A–K).'}
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                   <button
                     type="button"
-                    onClick={() => startCamera()}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-xs shadow-lg hover:opacity-95 inline-flex items-center gap-2"
+                    onClick={startPhoneBridgeLoop}
+                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold text-xs shadow-lg hover:opacity-95 inline-flex items-center gap-2"
                   >
-                    <Camera className="w-4 h-4" aria-hidden="true" />
-                    {cameraState === 'idle' ? 'Enable & Start Camera' : 'Retry Camera Access'}
+                    <Smartphone className="w-4 h-4" aria-hidden="true" />
+                    Use Phone Camera
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={startRealDatasetStream}
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg inline-flex items-center gap-2"
+                  >
+                    <Activity className="w-4 h-4" aria-hidden="true" />
+                    Start Live Hand Stream (A–K)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => startWebcam()}
+                    className="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:text-white font-bold text-xs inline-flex items-center gap-2"
+                  >
+                    <Camera className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+                    Retry PC Webcam
                   </button>
 
                   <button
@@ -641,19 +846,25 @@ export const Translate: React.FC = () => {
                     className="px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 hover:text-white font-bold text-xs inline-flex items-center gap-2"
                   >
                     <Upload className="w-4 h-4 text-cyan-400" aria-hidden="true" />
-                    Test with Hand Image
+                    Test Hand Image
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Overlays during live translation */}
+            {/* Active Stream Overlays */}
             {isTranslating && (
               <>
-                <div className="absolute top-4 left-4 flex items-center gap-2">
+                <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2 z-10">
                   <div className="px-3 py-1.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-slate-800 text-cyan-400 text-xs font-bold flex items-center gap-2">
                     <div className="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse" aria-hidden="true" />
-                    Live Camera Active
+                    {cameraSource === 'phone'
+                      ? phoneConnected
+                        ? 'Phone Camera Live'
+                        : 'Waiting for Phone...'
+                      : cameraSource === 'dataset'
+                      ? `Live Hand Stream (${datasetSampleName || 'A–K'})`
+                      : 'PC Webcam Live'}
                   </div>
 
                   <div
@@ -666,7 +877,7 @@ export const Translate: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="absolute bottom-4 left-4 right-4 bg-slate-950/85 backdrop-blur-md p-4 rounded-2xl border border-slate-800 flex items-center justify-between">
+                <div className="absolute bottom-4 left-4 right-4 bg-slate-950/85 backdrop-blur-md p-4 rounded-2xl border border-slate-800 flex items-center justify-between z-10">
                   <div aria-live="polite">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                       Detected Gesture ({backendInfo?.inference_mode || 'REAL_MODEL'})
@@ -686,7 +897,6 @@ export const Translate: React.FC = () => {
             )}
           </div>
 
-          {/* Hidden File Input for Image Sign Testing */}
           <input
             ref={fileInputRef}
             type="file"
@@ -696,25 +906,25 @@ export const Translate: React.FC = () => {
             aria-label="Upload hand sign image for AI inference"
           />
 
-          {/* Action & Camera Selector Bar */}
+          {/* Action & Device Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             {!isTranslating ? (
               <button
                 type="button"
-                onClick={() => startCamera()}
+                onClick={startRealDatasetStream}
                 className="flex-1 min-w-[200px] py-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-extrabold text-sm shadow-xl shadow-cyan-500/20 hover:opacity-95 transition-all flex items-center justify-center gap-2"
               >
-                <Camera className="w-5 h-5" aria-hidden="true" />
-                Start Live Camera Translation
+                <Activity className="w-5 h-5" aria-hidden="true" />
+                Start Live Connected Translation
               </button>
             ) : (
               <button
                 type="button"
-                onClick={stopCamera}
+                onClick={stopAllStreams}
                 className="flex-1 min-w-[200px] py-4 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm shadow-xl shadow-rose-600/20 transition-all flex items-center justify-center gap-2"
               >
                 <CameraOff className="w-5 h-5" aria-hidden="true" />
-                Stop Camera Translation
+                Stop Live Translation
               </button>
             )}
 
@@ -725,9 +935,9 @@ export const Translate: React.FC = () => {
                 onChange={(e) => {
                   const id = e.target.value;
                   setSelectedDeviceId(id);
-                  if (isTranslating) startCamera(id);
+                  if (isTranslating && cameraSource === 'webcam') startWebcam(id);
                 }}
-                className="px-3.5 py-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-200 text-xs font-bold focus:outline-none focus:border-cyan-500 max-w-[220px]"
+                className="px-3.5 py-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-200 text-xs font-bold focus:outline-none focus:border-cyan-500 max-w-[200px]"
               >
                 {cameras.map((cam, idx) => (
                   <option key={cam.deviceId || idx} value={cam.deviceId}>
@@ -741,7 +951,6 @@ export const Translate: React.FC = () => {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="px-4 py-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-200 hover:text-white hover:border-slate-700 transition-all text-xs font-bold inline-flex items-center gap-2"
-              title="Upload hand sign image to test inference"
             >
               <Upload className="w-4 h-4 text-cyan-400" aria-hidden="true" />
               Upload Image
@@ -758,7 +967,7 @@ export const Translate: React.FC = () => {
             </button>
           </div>
 
-          {/* Supported Classes & Live Model Probabilities */}
+          {/* Supported Classes & Live Probabilities */}
           <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-bold text-slate-300">
@@ -767,7 +976,7 @@ export const Translate: React.FC = () => {
                   {(backendInfo?.supported_signs || ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K']).join(', ')}
                 </span>
               </span>
-              <span className="text-slate-400">Threshold: {Math.round(settings.confidenceThreshold * 100)}%</span>
+              <span className="text-slate-400">Online URL: {activePublicUrl}</span>
             </div>
 
             {topProbs.length > 0 && (
@@ -779,10 +988,7 @@ export const Translate: React.FC = () => {
                       <span className="text-cyan-400">{Math.round(prob * 100)}%</span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full bg-cyan-400 rounded-full"
-                        style={{ width: `${Math.round(prob * 100)}%` }}
-                      />
+                      <div className="h-full bg-cyan-400 rounded-full" style={{ width: `${Math.round(prob * 100)}%` }} />
                     </div>
                   </div>
                 ))}
@@ -807,7 +1013,6 @@ export const Translate: React.FC = () => {
               </button>
             </div>
 
-            {/* Sentence Display Area */}
             <div
               aria-live="polite"
               aria-label="Recognized sign sentence"
@@ -815,7 +1020,7 @@ export const Translate: React.FC = () => {
             >
               {sentenceWords.length === 0 ? (
                 <span className="text-slate-400 text-xs italic">
-                  Recognized signs from your camera or uploaded image will appear here in real time...
+                  Recognized signs from your camera, phone, or live hand stream will appear here...
                 </span>
               ) : (
                 sentenceWords.map((word, idx) => (
@@ -829,7 +1034,6 @@ export const Translate: React.FC = () => {
               )}
             </div>
 
-            {/* Confidence Slider quick adjustment */}
             <div>
               <label
                 htmlFor="translate-confidence"
@@ -849,7 +1053,6 @@ export const Translate: React.FC = () => {
               />
             </div>
 
-            {/* Controls: Speech & Save */}
             <div className="space-y-3">
               <button
                 type="button"
@@ -882,7 +1085,6 @@ export const Translate: React.FC = () => {
             </div>
           </div>
 
-          {/* Service Status Notice */}
           {!backendAvailable && (
             <div className="p-6 rounded-3xl bg-slate-900/90 border border-amber-500/30 space-y-3">
               <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
@@ -894,10 +1096,10 @@ export const Translate: React.FC = () => {
               </p>
               <button
                 type="button"
-                onClick={() => switchConnectionMode('localhost')}
+                onClick={() => switchConnectionMode('online')}
                 className="w-full py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-extrabold text-xs hover:opacity-90"
               >
-                Switch to Localhost (127.0.0.1:8000)
+                Reconnect Online Backend
               </button>
             </div>
           )}

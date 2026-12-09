@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from app.utils.config import settings
-from app.routes import health, prediction, feedback, session
+from app.routes import health, prediction, feedback, session, camera
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -26,7 +26,7 @@ all_origins = list(set(origins + local_origins))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=all_origins,
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?|https://[a-z0-9-]+\.trycloudflare\.com",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -37,6 +37,7 @@ app.include_router(health.router, tags=["Health Check"])
 app.include_router(prediction.router, tags=["AI Inference"])
 app.include_router(feedback.router, tags=["Research Feedback"])
 app.include_router(session.router, tags=["User Session"])
+app.include_router(camera.router, tags=["Wireless Camera Bridge"])
 
 WEB_DIST_DIR = Path(__file__).resolve().parents[2] / "web" / "dist"
 WEB_ASSETS_DIR = WEB_DIST_DIR / "assets"

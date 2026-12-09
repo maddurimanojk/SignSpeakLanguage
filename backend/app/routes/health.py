@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 from app.services.inference import inference_service
+from app.utils.config import settings
 
 router = APIRouter()
 
@@ -20,4 +21,5 @@ def health_check():
         "supported_signs_count": len(inference_service.class_names),
         "supported_signs": inference_service.class_names,
         "class_index_mapping": class_mapping,
+        "public_url": settings.PUBLIC_ONLINE_URL,
     }

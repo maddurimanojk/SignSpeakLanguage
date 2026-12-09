@@ -387,14 +387,32 @@ export const Translate: React.FC = () => {
 
       try {
         const deviceToUse = deviceOverride ?? selectedDeviceId;
-        const videoConstraints: MediaTrackConstraints = deviceToUse
-          ? { deviceId: { exact: deviceToUse }, width: { ideal: 1280 }, height: { ideal: 720 } }
-          : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' };
+        let stream: MediaStream | null = null;
+        const attempts: MediaStreamConstraints[] = deviceToUse
+          ? [
+              { video: { deviceId: { exact: deviceToUse }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+              { video: { deviceId: { exact: deviceToUse } }, audio: false },
+              { video: true, audio: false },
+            ]
+          : [
+              { video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false },
+              { video: { facingMode: 'user' }, audio: false },
+              { video: true, audio: false },
+            ];
 
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: videoConstraints,
-          audio: false,
-        });
+        let lastErr: any = null;
+        for (const constraints of attempts) {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia(constraints);
+            if (stream) break;
+          } catch (attemptErr) {
+            lastErr = attemptErr;
+          }
+        }
+
+        if (!stream) {
+          throw lastErr || new Error('Unable to acquire PC camera stream.');
+        }
 
         streamRef.current = stream;
         if (videoRef.current) {
@@ -421,7 +439,7 @@ export const Translate: React.FC = () => {
         } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
           setCameraState('no-camera');
           setCameraError(
-            'No physical webcam is attached to this PC. Use Wireless Phone Camera or Live Hand Stream (A–K) below for live connected translation!'
+            'Windows currently reports 0 active PC camera devices. Enable your laptop camera in BIOS / plug in a USB webcam (auto-connects), or use Phone Camera / PC Screen / Live Hand Stream below.'
           );
         } else if (name === 'NotReadableError' || name === 'TrackStartError') {
           setCameraState('error');

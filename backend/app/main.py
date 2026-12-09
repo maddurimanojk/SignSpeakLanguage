@@ -32,6 +32,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def add_permissions_policy_header(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), display-capture=(self)"
+    return response
+
 # Include API routes
 app.include_router(health.router, tags=["Health Check"])
 app.include_router(prediction.router, tags=["AI Inference"])

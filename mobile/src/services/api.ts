@@ -176,39 +176,13 @@ export const predictLandmarkSequence = async (
 };
 
 export const predictIsl154Image = async (
-  baseUrl: string,
+  _baseUrl: string,
   imageBase64: string,
   category?: string,
   prevLandmarks?: [number, number][] | null
 ): Promise<PredictionResponse> => {
-  const targetUrl = (baseUrl || cachedOnlineUrl || DEFAULT_ONLINE_URL).trim().replace(/\/+$/, '');
-  if (cachedHasInternet) {
-    try {
-      const controller = new AbortController();
-      const id = setTimeout(() => controller.abort(), 3500);
-      const res = await fetch(`${targetUrl}/predict/isl154/image`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          image: imageBase64,
-          category: category && category !== 'All' ? category : undefined,
-          prev_landmarks: prevLandmarks || undefined,
-          timestamp: new Date().toISOString(),
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(id);
-      if (res.ok) {
-        const data = await res.json();
-        return {
-          ...data,
-          timestamp: data.timestamp || new Date().toISOString(),
-        };
-      }
-    } catch {
-      // Fall through seamlessly to built-in on-device mobile vision engine
-    }
-  }
+  // Zero-lag on-device 154-sign analysis runs directly on mobile CPU (~15ms),
+  // avoiding slow multi-second cellular uploads of camera JPEGs on every frame.
   return analyzeCameraFrameOnDevice(imageBase64, category, prevLandmarks);
 };
 

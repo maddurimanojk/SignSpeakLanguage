@@ -239,6 +239,9 @@ export function matchIsl154OnDeviceFromLandmarks(
   };
 }
 
+const FAST_GRID = 48;
+const REUSED_MASK = new Uint8Array(FAST_GRID * FAST_GRID);
+
 export function analyzeCameraFrameOnDevice(
   imageBase64: string,
   category?: string,
@@ -256,9 +259,9 @@ export function analyzeCameraFrameOnDevice(
       return matchIsl154OnDeviceFromLandmarks([], category, prevLandmarks);
     }
 
-    const gridW = 64;
-    const gridH = 64;
-    const mask = new Uint8Array(gridW * gridH);
+    const gridW = FAST_GRID;
+    const gridH = FAST_GRID;
+    REUSED_MASK.fill(0);
     let skinCount = 0;
     let leftHalfSkin = 0;
     let rightHalfSkin = 0;
@@ -267,35 +270,38 @@ export function analyzeCameraFrameOnDevice(
     let minY = gridH;
     let maxY = 0;
 
-    for (let gy = 4; gy < gridH - 4; gy++) {
-      const sy = Math.floor((gy / gridH) * height);
-      for (let gx = 4; gx < gridW - 4; gx++) {
-        const sx = Math.floor((gx / gridW) * width);
-        const off = (sy * width + sx) * 4;
+    for (let gy = 3; gy < gridH - 3; gy++) {
+      const sy = ((gy * height) / gridH) | 0;
+      const rowOff = sy * width;
+      const gRow = gy * gridW;
+      for (let gx = 3; gx < gridW - 3; gx++) {
+        const sx = ((gx * width) / gridW) | 0;
+        const off = (rowOff + sx) << 2;
         const r = data[off];
         const g = data[off + 1];
         const b = data[off + 2];
 
-        const y = 0.299 * r + 0.587 * g + 0.114 * b;
-        const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-        const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-        const isSkin =
-          y > 45 && cb >= 75 && cb <= 132 && cr >= 132 && cr <= 178 && r > g * 0.95 && r > b;
-        if (isSkin) {
-          mask[gy * gridW + gx] = 1;
-          skinCount++;
-          if (gx < gridW / 2) leftHalfSkin++;
-          else rightHalfSkin++;
-          if (gx < minX) minX = gx;
-          if (gx > maxX) maxX = gx;
-          if (gy < minY) minY = gy;
-          if (gy > maxY) maxY = gy;
+        // Fast integer YCbCr skin chrominance check (zero float overhead)
+        const y = (77 * r + 150 * g + 29 * b) >> 8;
+        if (y > 42 && r > b && r > ((g * 243) >> 8)) {
+          const cb = 128 + ((-43 * r - 85 * g + 128 * b) >> 8);
+          const cr = 128 + ((128 * r - 107 * g - 21 * b) >> 8);
+          if (cb >= 75 && cb <= 133 && cr >= 132 && cr <= 179) {
+            REUSED_MASK[gRow + gx] = 1;
+            skinCount++;
+            if (gx < 24) leftHalfSkin++;
+            else rightHalfSkin++;
+            if (gx < minX) minX = gx;
+            if (gx > maxX) maxX = gx;
+            if (gy < minY) minY = gy;
+            if (gy > maxY) maxY = gy;
+          }
         }
       }
     }
 
     const coverage = skinCount / (gridW * gridH);
-    if (coverage < 0.025 || maxX <= minX + 4 || maxY <= minY + 4) {
+    if (coverage < 0.025 || maxX <= minX + 3 || maxY <= minY + 3) {
       return {
         sign: 'NO_HAND_DETECTED',
         confidence: 0,
@@ -322,9 +328,10 @@ export function analyzeCameraFrameOnDevice(
       let hits = 0;
       let total = 0;
       for (let gy = minY; gy <= topBandY; gy++) {
+        const gRow = gy * gridW;
         for (let gx = zx0; gx <= zx1; gx++) {
           total++;
-          if (mask[gy * gridW + gx]) hits++;
+          if (REUSED_MASK[gRow + gx]) hits++;
         }
       }
       zoneActive[z] = total > 0 && hits / total > 0.22 ? 1 : 0;
@@ -334,7 +341,7 @@ export function analyzeCameraFrameOnDevice(
     const nx1 = maxX / gridW;
     const ny0 = minY / gridH;
     const ny1 = maxY / gridH;
-    const cx = (nx0 + nx1) / 2;
+    const cx = (nx0 + nx1) * 0.5;
     const wy = ny1 - (ny1 - ny0) * 0.1;
 
     const mkFinger = (mx: number, active: number): [number, number][] => {
@@ -343,21 +350,22 @@ export function analyzeCameraFrameOnDevice(
       return [
         [mx, ny0 + (ny1 - ny0) * 0.56],
         [mx, pipY],
-        [mx, (pipY + tipY) / 2],
+        [mx, (pipY + tipY) * 0.5],
         [mx, tipY],
       ];
     };
 
+    const bwNorm = bw / gridW;
     const thumb: [number, number][] = zoneActive[0]
       ? [
-          [cx - (bw / gridW) * 0.35, wy - 0.05],
-          [cx - (bw / gridW) * 0.45, wy - 0.14],
-          [cx - (bw / gridW) * 0.5, wy - 0.2],
+          [cx - bwNorm * 0.35, wy - 0.05],
+          [cx - bwNorm * 0.45, wy - 0.14],
+          [cx - bwNorm * 0.5, wy - 0.2],
           [nx0, ny0 + (ny1 - ny0) * 0.35],
         ]
       : [
-          [cx - (bw / gridW) * 0.2, wy - 0.05],
-          [cx - (bw / gridW) * 0.15, wy - 0.1],
+          [cx - bwNorm * 0.2, wy - 0.05],
+          [cx - bwNorm * 0.15, wy - 0.1],
           [cx, wy - 0.14],
           [cx + 0.02, wy - 0.16],
         ];

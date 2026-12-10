@@ -45,22 +45,25 @@ export default function TranslateScreen() {
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [isBackendConnected, setIsBackendConnected] = useState<boolean>(true);
   const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('front');
+  const [pictureSize, setPictureSize] = useState<string | undefined>(undefined);
+  const [cameraReady, setCameraReady] = useState<boolean>(false);
   const [selectedScope, setSelectedScope] = useState<ScopeFilter>('All');
 
   const [landmarkPoints, setLandmarkPoints] = useState<LandmarkPoint[]>([]);
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
   const [words, setWords] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState<string>(
-    'Show your hand clearly in front of the camera to identify any of 154 signs.'
+    'Show your hand clearly in front of the camera for instant 154-sign recognition.'
   );
 
   const cameraRef = useRef<CameraView | null>(null);
-  const debouncerRef = useRef<TemporalDebouncer>(new TemporalDebouncer(1800, 0.62));
+  const debouncerRef = useRef<TemporalDebouncer>(new TemporalDebouncer(750, 0.58));
   const sentenceBuilderRef = useRef<SentenceBuilder>(new SentenceBuilder());
   const backendUrlRef = useRef<string>(DEFAULT_ONLINE_URL);
   const prevLandmarksRef = useRef<[number, number][] | null>(null);
   const inFlightRef = useRef<boolean>(false);
-  const timerRef = useRef<any>(null);
+  const loopActiveRef = useRef<boolean>(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedScopeRef = useRef<ScopeFilter>('All');
   const translationStartTimeRef = useRef<number>(Date.now());
 
@@ -96,9 +99,33 @@ export default function TranslateScreen() {
   }, []);
 
   const stopTimer = () => {
+    loopActiveRef.current = false;
     if (timerRef.current) {
-      clearInterval(timerRef.current);
+      clearTimeout(timerRef.current);
       timerRef.current = null;
+    }
+  };
+
+  const handleCameraReady = async () => {
+    setCameraReady(true);
+    try {
+      const sizes = await cameraRef.current?.getAvailablePictureSizesAsync();
+      if (sizes && sizes.length > 0) {
+        const parsed = sizes
+          .map((s) => {
+            const [wStr, hStr] = s.split('x');
+            const w = parseInt(wStr, 10) || 0;
+            const h = parseInt(hStr, 10) || 0;
+            return { s, w, h, pixels: w * h };
+          })
+          .filter((item) => item.w >= 200 && item.h >= 200)
+          .sort((a, b) => a.pixels - b.pixels);
+        if (parsed.length > 0) {
+          setPictureSize(parsed[0].s);
+        }
+      }
+    } catch {
+      // Device does not expose picture size list; proceed with default
     }
   };
 
@@ -106,10 +133,11 @@ export default function TranslateScreen() {
     if (!cameraRef.current || inFlightRef.current || !permission?.granted) return;
     inFlightRef.current = true;
     setIsCapturing(true);
+    const t0 = Date.now();
     try {
       const photo = await cameraRef.current.takePictureAsync({
         base64: true,
-        quality: 0.35,
+        quality: 0.2,
         shutterSound: false,
         skipProcessing: true,
       });
@@ -121,20 +149,15 @@ export default function TranslateScreen() {
         selectedScopeRef.current,
         prevLandmarksRef.current
       );
+      const elapsed = Math.max(1, Date.now() - t0);
 
       setPrediction(res);
-      if (res.inference_mode === 'OFFLINE') {
-        setIsBackendConnected(false);
-        setStatusMessage(res.message || 'Offline: Connect internet for live 154-sign recognition.');
-        setLandmarkPoints([]);
-        return;
-      }
-
-      setIsBackendConnected(true);
       if (res.hand_detected && res.landmarks && res.landmarks.length >= 21) {
         setLandmarkPoints(res.landmarks.map(([x, y]) => ({ x, y })));
         prevLandmarksRef.current = res.landmarks;
-        setStatusMessage(res.pose_summary ? `Detected pose: ${res.pose_summary}` : 'Hand detected');
+        setStatusMessage(
+          res.pose_summary ? `⚡ ${elapsed}ms · ${res.pose_summary}` : `⚡ ${elapsed}ms · Hand detected`
+        );
 
         const debounceResult = debouncerRef.current.processPrediction(res);
         if (debounceResult.shouldAdd) {
@@ -144,7 +167,7 @@ export default function TranslateScreen() {
       } else {
         setLandmarkPoints([]);
         prevLandmarksRef.current = null;
-        setStatusMessage(res.message || 'No hand detected — hold your hand inside the camera frame.');
+        setStatusMessage(res.message || `No hand detected (${elapsed}ms)`);
       }
     } catch {
       // Skip transient camera frame error cleanly
@@ -155,16 +178,21 @@ export default function TranslateScreen() {
   };
 
   useEffect(() => {
-    if (isTranslating && isFocused && permission?.granted) {
-      stopTimer();
-      timerRef.current = setInterval(() => {
-        captureAndPredictFrame();
-      }, 950);
+    if (isTranslating && isFocused && cameraReady && permission?.granted) {
+      loopActiveRef.current = true;
+      const step = async () => {
+        if (!loopActiveRef.current) return;
+        await captureAndPredictFrame();
+        if (loopActiveRef.current) {
+          timerRef.current = setTimeout(step, 120);
+        }
+      };
+      timerRef.current = setTimeout(step, 120);
     } else {
       stopTimer();
     }
     return () => stopTimer();
-  }, [isTranslating, isFocused, permission?.granted]);
+  }, [isTranslating, isFocused, cameraReady, permission?.granted]);
 
   const handleToggleTranslate = () => {
     setIsTranslating(!isTranslating);
@@ -172,6 +200,8 @@ export default function TranslateScreen() {
 
   const handleFlipCamera = async () => {
     const nextFacing: 'front' | 'back' = cameraFacing === 'front' ? 'back' : 'front';
+    setCameraReady(false);
+    setPictureSize(undefined);
     setCameraFacing(nextFacing);
     await saveAppSettings({ cameraType: nextFacing });
   };
@@ -291,6 +321,8 @@ export default function TranslateScreen() {
             ref={cameraRef}
             style={StyleSheet.absoluteFill}
             facing={cameraFacing}
+            pictureSize={pictureSize}
+            onCameraReady={handleCameraReady}
             animateShutter={false}
           >
             <HandLandmarkOverlay

@@ -12,7 +12,7 @@ export const defaultSettings: AppSettings = {
   speechPitch: 1.0,
   speechVolume: 1.0,
   confidenceThreshold: 0.75,
-  backendUrl: process.env.EXPO_PUBLIC_API_URL || 'https://parish-allied-vault-establish.trycloudflare.com',
+  backendUrl: process.env.EXPO_PUBLIC_API_URL || 'https://adam-binding-either-regulatory.trycloudflare.com',
   isDemoMode: false,
   themeMode: 'dark',
   cameraType: 'back',

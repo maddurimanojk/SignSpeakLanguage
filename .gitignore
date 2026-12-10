@@ -37,6 +37,8 @@ dist/
 build/
 *.apk
 *.aab
+mobile/android/
+web/android/
 
 # EAS
 .eas/

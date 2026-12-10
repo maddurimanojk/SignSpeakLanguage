@@ -16,7 +16,7 @@ function resolveOnlineBackendUrl(): string {
   ) {
     return window.location.origin.replace(/\/+$/, '');
   }
-  return 'https://parish-allied-vault-establish.trycloudflare.com';
+  return 'https://adam-binding-either-regulatory.trycloudflare.com';
 }
 
 export let ONLINE_BACKEND_URL = resolveOnlineBackendUrl();

@@ -28,7 +28,8 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ],
-      "package": "com.nikhilreddy1407.signspeakai"
+      "package": "com.signspeak.ai",
+      "versionCode": 1
     },
     "plugins": [
       "expo-router",

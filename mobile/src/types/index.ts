@@ -23,7 +23,20 @@ export interface LandmarkPoint {
   z?: number;
 }
 
-export type InferenceMode = 'REAL_MODEL' | 'REAL_MODEL_10' | 'REAL_MODEL_27' | 'REAL_MODEL_EXTERNAL' | 'DEMO_MOCK' | (string & {});
+export type InferenceMode =
+  | 'MEDIAPIPE_ISL_154'
+  | 'REAL_MODEL'
+  | 'REAL_MODEL_10'
+  | 'REAL_MODEL_27'
+  | 'REAL_MODEL_EXTERNAL'
+  | 'DEMO_MOCK'
+  | (string & {});
+
+export interface SignCandidate {
+  sign: string;
+  category: string;
+  confidence: number;
+}
 
 export interface PredictionResponse {
   sign: string;
@@ -31,6 +44,12 @@ export interface PredictionResponse {
   timestamp: string;
   is_valid: boolean;
   inference_mode: InferenceMode;
+  hand_detected?: boolean;
+  pose_summary?: string;
+  landmarks?: [number, number][];
+  candidates?: SignCandidate[];
+  category?: string;
+  message?: string;
 }
 
 export interface TranslationHistoryItem {

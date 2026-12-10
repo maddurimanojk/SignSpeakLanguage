@@ -194,7 +194,12 @@ export default function LearnScreen() {
 
             <TouchableOpacity
               style={styles.practiceBtn}
-              onPress={() => router.push('/(tabs)/translate')}
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/translate',
+                  params: { sign: activeSign.name, category: activeSign.category },
+                })
+              }
             >
               <Camera size={18} color="#FFFFFF" />
               <Text style={styles.speakBtnText}>Camera Check</Text>

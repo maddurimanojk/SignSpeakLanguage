@@ -42,6 +42,20 @@ class ImageFramePayload(BaseModel):
     timestamp: Optional[str] = None
 
 
+class Isl154ImagePayload(BaseModel):
+    image: str
+    category: Optional[str] = None
+    prev_landmarks: Optional[List[Any]] = None
+    timestamp: Optional[str] = None
+
+
+class Isl154LandmarkPayload(BaseModel):
+    landmarks: List[Any]
+    category: Optional[str] = None
+    prev_landmarks: Optional[List[Any]] = None
+    timestamp: Optional[str] = None
+
+
 @router.post("/predict")
 def predict_landmark(payload: LandmarkPayload):
     try:
@@ -62,6 +76,30 @@ def predict_sequence_landmarks(payload: SequenceLandmarkPayload):
 def predict_image_frame(payload: ImageFramePayload):
     try:
         return inference_service.predict_image_base64(payload.image)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/predict/isl154/image")
+def predict_isl154_image(payload: Isl154ImagePayload):
+    try:
+        return inference_service.predict_isl154_image_base64(
+            payload.image,
+            category=payload.category,
+            prev_landmarks=payload.prev_landmarks,
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/predict/isl154")
+def predict_isl154_landmarks(payload: Isl154LandmarkPayload):
+    try:
+        return inference_service.predict_isl154_landmarks(
+            payload.landmarks,
+            category=payload.category,
+            prev_landmarks=payload.prev_landmarks,
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

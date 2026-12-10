@@ -174,6 +174,49 @@ export const predictLandmarkSequence = async (
   }
 };
 
+export const predictIsl154Image = async (
+  baseUrl: string,
+  imageBase64: string,
+  category?: string,
+  prevLandmarks?: [number, number][] | null
+): Promise<PredictionResponse> => {
+  const targetUrl = (baseUrl || cachedOnlineUrl || DEFAULT_ONLINE_URL).trim().replace(/\/+$/, '');
+  try {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`${targetUrl}/predict/isl154/image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image: imageBase64,
+        category: category && category !== 'All' ? category : undefined,
+        prev_landmarks: prevLandmarks || undefined,
+        timestamp: new Date().toISOString(),
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(id);
+    if (res.ok) {
+      const data = await res.json();
+      return {
+        ...data,
+        timestamp: data.timestamp || new Date().toISOString(),
+      };
+    }
+    throw new Error(`HTTP ${res.status}`);
+  } catch {
+    return {
+      sign: 'NO_HAND_DETECTED',
+      confidence: 0,
+      timestamp: new Date().toISOString(),
+      is_valid: false,
+      hand_detected: false,
+      inference_mode: 'OFFLINE',
+      message: 'Turn on internet and tap Net badge to connect live 154-sign recognition.',
+    };
+  }
+};
+
 const SIGNS_LIST = [
   'HELLO', 'THANK YOU', 'YES', 'NO', 'PLEASE', 'SORRY', 'HELP',
   'WATER', 'FOOD', 'HOME', 'SCHOOL', 'HOSPITAL', 'GOOD', 'BAD',

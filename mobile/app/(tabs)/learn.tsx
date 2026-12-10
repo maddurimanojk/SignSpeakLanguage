@@ -1,114 +1,296 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  FlatList,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useRouter } from 'expo-router';
-import { BookOpen, Camera, Search, Flame } from 'lucide-react-native';
+import {
+  BookOpen,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Sparkles,
+  Volume2,
+  X,
+} from 'lucide-react-native';
 import { HeaderBar } from '../../src/components/HeaderBar';
 import { Card } from '../../src/components/Card';
-import { Button } from '../../src/components/Button';
-import { colors, spacing, borderRadius } from '../../src/theme';
-import { SignCategory, ISLSignItem } from '../../src/types';
+import { HandSignDiagram } from '../../src/components/HandSignDiagram';
+import { IMPORTANT_QUICK_SIGN_NAMES, MOBILE_ISL_SIGNS } from '../../src/data/islSigns';
+import { speakSentence } from '../../src/services/tts';
+import { borderRadius, colors, spacing } from '../../src/theme';
+import { ISLSignItem, SignCategory } from '../../src/types';
 
-const ISL_DICTIONARY: ISLSignItem[] = [
-  { id: '1', name: 'HELLO', category: 'Basic', description: 'Open dominant hand near temple and wave outward gracefully.', gestureHint: 'Wave open palm from forehead outward', difficulty: 'Easy' },
-  { id: '2', name: 'THANK YOU', category: 'Basic', description: 'Touch fingertips of flat dominant hand to chin, then extend forward towards receiver.', gestureHint: 'Flat hand from chin moving forward', difficulty: 'Easy' },
-  { id: '3', name: 'YES', category: 'Basic', description: 'Make a fist and nod it up and down twice like a nodding head.', gestureHint: 'Fist nodding up and down', difficulty: 'Easy' },
-  { id: '4', name: 'NO', category: 'Basic', description: 'Extend index and middle finger, snap them quickly against thumb.', gestureHint: 'Index & middle fingers tapping thumb', difficulty: 'Easy' },
-  { id: '5', name: 'PLEASE', category: 'Basic', description: 'Place flat hand over chest and move in circular motion clockwise.', gestureHint: 'Flat palm circular motion on chest', difficulty: 'Easy' },
-  { id: '6', name: 'SORRY', category: 'Basic', description: 'Form an "S" fist and rub in circular motion over heart.', gestureHint: 'Fist rubbing chest in circle', difficulty: 'Easy' },
-  
-  { id: '7', name: 'HELP', category: 'Emergency', description: 'Place dominant fist with thumb up over open palm of non-dominant hand and lift both slightly.', gestureHint: 'Thumb-up fist resting on flat palm lifted upward', difficulty: 'Medium' },
-  { id: '8', name: 'WATER', category: 'Food', description: 'Form a "W" with index, middle, and ring fingers, tap index finger against chin.', gestureHint: 'Three fingers tapping chin', difficulty: 'Easy' },
-  { id: '9', name: 'FOOD', category: 'Food', description: 'Bring fingertips together near lips as if putting morsel into mouth.', gestureHint: 'Fingertips bunched at mouth', difficulty: 'Easy' },
-  
-  { id: '10', name: 'HOME', category: 'Places', description: 'Touch flat fingers to cheek near mouth, then move to cheek near ear.', gestureHint: 'Fingertips touching mouth area then ear area', difficulty: 'Medium' },
-  { id: '11', name: 'SCHOOL', category: 'Places', description: 'Clap flat hands horizontally twice.', gestureHint: 'Horizontal palm claps twice', difficulty: 'Easy' },
-  { id: '12', name: 'HOSPITAL', category: 'Places', description: 'Use index and middle finger to draw an "H" cross shape on opposite upper arm.', gestureHint: 'Cross gesture on shoulder arm', difficulty: 'Medium' },
-  
-  { id: '13', name: 'GOOD', category: 'Basic', description: 'Fingertips at chin, move flat hand forward and downward.', gestureHint: 'Flat hand moving down from mouth', difficulty: 'Easy' },
-  { id: '14', name: 'BAD', category: 'Basic', description: 'Fingertips at chin, turn palm outward and push downward sharply.', gestureHint: 'Palm pushing away from mouth downward', difficulty: 'Easy' },
-  { id: '15', name: 'NAME', category: 'People', description: 'Tap index and middle fingers of both hands across each other at right angles.', gestureHint: 'H-fingers tapping crosswise', difficulty: 'Medium' },
-  { id: '16', name: 'STOP', category: 'Basic', description: 'Chop edge of dominant flat hand onto palm of non-dominant hand sharply.', gestureHint: 'Hand edge chopping open palm', difficulty: 'Easy' },
-  
-  { id: '17', name: 'I', category: 'People', description: 'Point index finger towards own chest.', gestureHint: 'Index finger pointing to self', difficulty: 'Easy' },
-  { id: '18', name: 'YOU', category: 'People', description: 'Point index finger toward second person.', gestureHint: 'Index finger pointing forward', difficulty: 'Easy' },
-  { id: '19', name: 'WE', category: 'People', description: 'Point index finger to right shoulder, then circle around to left shoulder.', gestureHint: 'Index finger arc between shoulders', difficulty: 'Medium' },
-  
-  { id: '20', name: 'WHAT', category: 'Phrases', description: 'Hold open palms facing upward and shake side to side slightly with inquisitive facial expression.', gestureHint: 'Open palms shaking side to side', difficulty: 'Easy' },
-  { id: '21', name: 'WHERE', category: 'Phrases', description: 'Hold index finger up and wave side to side like a pendulum.', gestureHint: 'Index finger waving side to side', difficulty: 'Easy' },
-  { id: '22', name: 'HOW', category: 'Phrases', description: 'Rest curved knuckles together with palms down, rotate palms upward in arc.', gestureHint: 'Curved knuckles rotating upward', difficulty: 'Medium' },
-  { id: '23', name: 'GOOD MORNING', category: 'Phrases', description: 'Sign GOOD (chin to palm) followed by MORNING (arm rising up like sun).', gestureHint: 'GOOD sign + sun rising arc gesture', difficulty: 'Hard' },
-  { id: '24', name: 'GOOD NIGHT', category: 'Phrases', description: 'Sign GOOD followed by NIGHT (dominant hand arched over arm like setting sun).', gestureHint: 'GOOD sign + hand arching over arm', difficulty: 'Hard' },
+type FilterTab = 'Quick12' | 'All' | SignCategory;
+
+const FILTER_TABS: { key: FilterTab; label: string }[] = [
+  { key: 'Quick12', label: '⚡ 12 Important' },
+  { key: 'All', label: `All ${MOBILE_ISL_SIGNS.length}` },
+  { key: 'Basic', label: 'Numbers & Basics' },
+  { key: 'People', label: 'People' },
+  { key: 'Food', label: 'Food' },
+  { key: 'Places', label: 'Places' },
+  { key: 'Emergency', label: 'Emergency' },
+  { key: 'Phrases', label: 'Phrases' },
 ];
-
-const CATEGORIES: (SignCategory | 'All')[] = ['All', 'Basic', 'People', 'Food', 'Places', 'Emergency', 'Phrases'];
 
 export default function LearnScreen() {
   const router = useRouter();
-  const [selectedCategory, setSelectedCategory] = useState<SignCategory | 'All'>('All');
+  const [selectedTab, setSelectedTab] = useState<FilterTab>('Quick12');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [activeIndex, setActiveIndex] = useState<number>(0);
 
-  const filteredSigns = selectedCategory === 'All'
-    ? ISL_DICTIONARY
-    : ISL_DICTIONARY.filter(s => s.category === selectedCategory);
+  const filteredSigns = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let list: ISLSignItem[];
+
+    if (q.length > 0) {
+      list = MOBILE_ISL_SIGNS.filter(
+        (s) =>
+          s.name.toLowerCase().includes(q) ||
+          s.category.toLowerCase().includes(q) ||
+          s.gestureHint.toLowerCase().includes(q) ||
+          s.description.toLowerCase().includes(q)
+      );
+    } else if (selectedTab === 'Quick12') {
+      const quickSet = new Set(IMPORTANT_QUICK_SIGN_NAMES);
+      const quick = MOBILE_ISL_SIGNS.filter((s) => quickSet.has(s.name));
+      list = quick.length > 0 ? quick : MOBILE_ISL_SIGNS.slice(0, 12);
+    } else if (selectedTab === 'All') {
+      list = MOBILE_ISL_SIGNS;
+    } else {
+      list = MOBILE_ISL_SIGNS.filter((s) => s.category === selectedTab);
+    }
+
+    return list;
+  }, [selectedTab, searchQuery]);
+
+  const safeIndex =
+    filteredSigns.length > 0 ? Math.min(activeIndex, filteredSigns.length - 1) : 0;
+  const activeSign = filteredSigns[safeIndex] || MOBILE_ISL_SIGNS[0];
+
+  const handleSelectTab = (tab: FilterTab) => {
+    setSelectedTab(tab);
+    setActiveIndex(0);
+  };
+
+  const handleSpeak = (item: ISLSignItem) => {
+    speakSentence(item.name);
+  };
+
+  const renderHeaderSection = () => (
+    <View style={styles.headerBlock}>
+      {/* Info Banner confirming real-life signs only (no alphabetics) */}
+      <View style={styles.infoBanner}>
+        <Sparkles size={16} color={colors.secondary} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.infoTitle}>
+            Visual Sign Identifier · {MOBILE_ISL_SIGNS.length} Real-Life Signs
+          </Text>
+          <Text style={styles.infoSub}>
+            Words, numbers & daily emergencies only (no A–Z alphabet letters). Tap any sign to see its hand diagram and hear the word.
+          </Text>
+        </View>
+      </View>
+
+      {/* Search Bar */}
+      <View style={styles.searchWrap}>
+        <Search size={16} color={colors.textMuted} />
+        <TextInput
+          style={styles.searchInput}
+          value={searchQuery}
+          onChangeText={(txt) => {
+            setSearchQuery(txt);
+            setActiveIndex(0);
+          }}
+          placeholder="Search any sign (Water, Help, Hospital, Mother, 5...)"
+          placeholderTextColor={colors.textMuted}
+        />
+        {searchQuery.length > 0 && (
+          <TouchableOpacity onPress={() => setSearchQuery('')}>
+            <X size={16} color={colors.textMuted} />
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* Category Filter Row */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}
+      >
+        {FILTER_TABS.map((tab) => {
+          const isActive = !searchQuery.trim() && selectedTab === tab.key;
+          return (
+            <TouchableOpacity
+              key={tab.key}
+              style={[styles.filterChip, isActive && styles.filterChipActive]}
+              onPress={() => handleSelectTab(tab.key)}
+            >
+              <Text style={[styles.filterText, isActive && styles.filterTextActive]}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* Featured Interactive Sign Identifier Card */}
+      {activeSign && (
+        <Card style={styles.featuredCard}>
+          <View style={styles.featuredTopRow}>
+            <View style={styles.catBadge}>
+              <Text style={styles.catText}>{activeSign.category}</Text>
+            </View>
+            <Text style={styles.counterText}>
+              Sign {safeIndex + 1} of {Math.max(filteredSigns.length, 1)}
+            </Text>
+            <View
+              style={[
+                styles.diffBadge,
+                {
+                  borderColor:
+                    activeSign.difficulty === 'Easy' ? colors.accent : colors.warning,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.diffText,
+                  {
+                    color:
+                      activeSign.difficulty === 'Easy' ? colors.accent : colors.warning,
+                  },
+                ]}
+              >
+                {activeSign.difficulty}
+              </Text>
+            </View>
+          </View>
+
+          <HandSignDiagram sign={activeSign} />
+
+          <Text style={styles.featuredDesc}>{activeSign.description}</Text>
+
+          <View style={styles.hintBox}>
+            <Text style={styles.hintTitle}>👉 HOW TO DO THIS SIGN</Text>
+            <Text style={styles.hintText}>{activeSign.gestureHint}</Text>
+          </View>
+
+          <View style={styles.featuredActions}>
+            <TouchableOpacity
+              style={styles.speakBtn}
+              onPress={() => handleSpeak(activeSign)}
+            >
+              <Volume2 size={18} color="#FFFFFF" />
+              <Text style={styles.speakBtnText}>Hear Sign</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.practiceBtn}
+              onPress={() => router.push('/(tabs)/translate')}
+            >
+              <Camera size={18} color="#FFFFFF" />
+              <Text style={styles.speakBtnText}>Camera Check</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.navRow}>
+            <TouchableOpacity
+              style={[styles.navBtn, safeIndex <= 0 && styles.navBtnDisabled]}
+              disabled={safeIndex <= 0}
+              onPress={() => setActiveIndex((i) => Math.max(0, i - 1))}
+            >
+              <ChevronLeft size={18} color={colors.textPrimary} />
+              <Text style={styles.navBtnText}>Previous</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.navBtn,
+                safeIndex >= filteredSigns.length - 1 && styles.navBtnDisabled,
+              ]}
+              disabled={safeIndex >= filteredSigns.length - 1}
+              onPress={() =>
+                setActiveIndex((i) => Math.min(filteredSigns.length - 1, i + 1))
+              }
+            >
+              <Text style={styles.navBtnText}>Next Sign</Text>
+              <ChevronRight size={18} color={colors.textPrimary} />
+            </TouchableOpacity>
+          </View>
+        </Card>
+      )}
+
+      <Text style={styles.listHeading}>
+        ALL MATCHING SIGNS ({filteredSigns.length}) · TAP TO IDENTIFY & INSPECT
+      </Text>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
       <HeaderBar title="Learn ISL Signs" />
 
-      {/* Category Filter Chips */}
-      <View style={styles.categoriesWrapper}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoriesContainer}>
-          {CATEGORIES.map((cat) => (
-            <TouchableOpacity
-              key={cat}
-              style={[styles.categoryChip, selectedCategory === cat && styles.activeCategoryChip]}
-              onPress={() => setSelectedCategory(cat)}
-            >
-              <Text style={[styles.categoryText, selectedCategory === cat && styles.activeCategoryText]}>
-                {cat}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <Text style={styles.countText}>
-          Showing {filteredSigns.length} ISL signs ({selectedCategory})
-        </Text>
-
-        {filteredSigns.map((item) => (
-          <Card key={item.id} style={styles.signCard}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.signTitle}>{item.name}</Text>
-              <View style={styles.badgeRow}>
-                <View style={styles.categoryBadge}>
-                  <Text style={styles.categoryBadgeText}>{item.category}</Text>
-                </View>
-                <View style={[styles.diffBadge, item.difficulty === 'Easy' ? styles.easyBg : styles.mediumBg]}>
-                  <Text style={styles.diffText}>{item.difficulty}</Text>
-                </View>
-              </View>
-            </View>
-
-            <Text style={styles.descText}>{item.description}</Text>
-
-            <View style={styles.hintBox}>
-              <Flame size={14} color={colors.warning} />
-              <Text style={styles.hintText}>
-                <Text style={{ fontWeight: '700' }}>Gesture Hint:</Text> {item.gestureHint}
-              </Text>
-            </View>
-
-            <Button
-              title="Practice Sign"
-              onPress={() => router.push('/(tabs)/translate')}
-              variant="outline"
-              icon={<Camera size={16} color={colors.textPrimary} />}
-              style={styles.practiceBtn}
-            />
+      <FlatList
+        data={filteredSigns}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={renderHeaderSection}
+        contentContainerStyle={styles.listContent}
+        initialNumToRender={10}
+        maxToRenderPerBatch={12}
+        windowSize={7}
+        ListEmptyComponent={
+          <Card style={styles.emptyCard}>
+            <BookOpen size={28} color={colors.textMuted} />
+            <Text style={styles.emptyText}>No matching sign found. Try another search.</Text>
           </Card>
-        ))}
-      </ScrollView>
+        }
+        renderItem={({ item, index }) => {
+          const isSelected = activeSign?.id === item.id;
+          return (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setActiveIndex(index)}
+            >
+              <Card style={isSelected ? { ...styles.signCard, ...styles.signCardSelected } : styles.signCard}>
+                <View style={styles.signHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.signName}>{item.name}</Text>
+                    <View style={styles.inlineMeta}>
+                      <View style={styles.catBadge}>
+                        <Text style={styles.catText}>{item.category}</Text>
+                      </View>
+                      <Text style={styles.diffLabel}>{item.difficulty}</Text>
+                    </View>
+                  </View>
+
+                  <TouchableOpacity
+                    style={styles.miniSpeakBtn}
+                    onPress={() => handleSpeak(item)}
+                    accessibilityLabel={`Hear ${item.name}`}
+                  >
+                    <Volume2 size={16} color={colors.secondary} />
+                    <Text style={styles.miniSpeakText}>Hear</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <HandSignDiagram sign={item} compact />
+
+                <View style={styles.compactHintBox}>
+                  <Text style={styles.compactHintText}>👉 {item.gestureHint}</Text>
+                </View>
+              </Card>
+            </TouchableOpacity>
+          );
+        }}
+      />
     </View>
   );
 }
@@ -118,106 +300,262 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  categoriesWrapper: {
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceBorder,
-    backgroundColor: colors.surface,
+  listContent: {
+    padding: spacing.md,
+    paddingBottom: spacing.xl,
   },
-  categoriesContainer: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.xs,
+  headerBlock: {
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
   },
-  categoryChip: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.background,
-    borderColor: colors.surfaceBorder,
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    backgroundColor: 'rgba(6, 182, 212, 0.1)',
+    borderRadius: borderRadius.md,
     borderWidth: 1,
+    borderColor: 'rgba(6, 182, 212, 0.3)',
+    padding: spacing.md,
   },
-  activeCategoryChip: {
+  infoTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    marginBottom: 2,
+  },
+  infoSub: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    lineHeight: 17,
+  },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+  },
+  searchInput: {
+    flex: 1,
+    color: colors.textPrimary,
+    fontSize: 14,
+  },
+  filterRow: {
+    gap: spacing.xs,
+    paddingVertical: 4,
+  },
+  filterChip: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  filterChipActive: {
     backgroundColor: colors.primary,
     borderColor: colors.primary,
   },
-  categoryText: {
-    fontSize: 13,
-    fontWeight: '600',
+  filterText: {
+    fontSize: 12,
     color: colors.textSecondary,
+    fontWeight: '700',
   },
-  activeCategoryText: {
+  filterTextActive: {
     color: '#FFFFFF',
   },
-  scrollContent: {
-    padding: spacing.md,
+  featuredCard: {
+    gap: spacing.sm,
+    borderColor: 'rgba(6, 182, 212, 0.4)',
   },
-  countText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.secondary,
-    letterSpacing: 1.1,
-    marginBottom: spacing.xs,
-  },
-  signCard: {
-    marginBottom: spacing.sm,
-  },
-  cardHeader: {
+  featuredTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.xs,
   },
-  signTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  categoryBadge: {
-    backgroundColor: 'rgba(6, 182, 212, 0.15)',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: borderRadius.sm,
-  },
-  categoryBadgeText: {
-    fontSize: 11,
+  counterText: {
+    fontSize: 12,
     fontWeight: '700',
-    color: colors.secondary,
-  },
-  diffBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: borderRadius.sm,
-  },
-  easyBg: { backgroundColor: 'rgba(16, 185, 129, 0.15)' },
-  mediumBg: { backgroundColor: 'rgba(245, 158, 11, 0.15)' },
-  diffText: { fontSize: 11, fontWeight: '700', color: colors.textPrimary },
-  descText: {
-    fontSize: 14,
     color: colors.textSecondary,
-    lineHeight: 20,
-    marginBottom: spacing.sm,
+  },
+  featuredDesc: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    lineHeight: 19,
   },
   hintBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    backgroundColor: '#0F172A',
-    padding: spacing.sm,
-    borderRadius: borderRadius.md,
-    marginBottom: spacing.md,
-    borderColor: colors.surfaceBorder,
+    backgroundColor: colors.background,
+    padding: spacing.md,
+    borderRadius: borderRadius.sm,
     borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  hintTitle: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.accent,
+    marginBottom: 4,
+    letterSpacing: 0.6,
   },
   hintText: {
     fontSize: 13,
     color: colors.textPrimary,
+    lineHeight: 19,
+  },
+  featuredActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  speakBtn: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.accent,
+    paddingVertical: 11,
+    borderRadius: borderRadius.md,
   },
   practiceBtn: {
-    minHeight: 40,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.primary,
+    paddingVertical: 11,
+    borderRadius: borderRadius.md,
+  },
+  speakBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  navRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  navBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+    borderRadius: borderRadius.md,
+    paddingVertical: 10,
+  },
+  navBtnDisabled: {
+    opacity: 0.4,
+  },
+  navBtnText: {
+    color: colors.textPrimary,
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  listHeading: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.textMuted,
+    letterSpacing: 0.7,
+    marginTop: spacing.xs,
+  },
+  signCard: {
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  signCardSelected: {
+    borderColor: colors.secondary,
+    borderWidth: 1.5,
+  },
+  signHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  inlineMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: 4,
+  },
+  signName: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: colors.textPrimary,
+  },
+  catBadge: {
+    backgroundColor: 'rgba(6, 182, 212, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: borderRadius.sm,
+  },
+  catText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: colors.secondary,
+    textTransform: 'uppercase',
+  },
+  diffBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: borderRadius.sm,
+    borderWidth: 1,
+  },
+  diffText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  diffLabel: {
+    fontSize: 11,
+    color: colors.textMuted,
+    fontWeight: '600',
+  },
+  miniSpeakBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(6, 182, 212, 0.14)',
+    borderColor: 'rgba(6, 182, 212, 0.35)',
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: borderRadius.sm,
+  },
+  miniSpeakText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.secondary,
+  },
+  compactHintBox: {
+    backgroundColor: colors.background,
+    borderRadius: borderRadius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 7,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  compactHintText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    lineHeight: 17,
+  },
+  emptyCard: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xl,
+  },
+  emptyText: {
+    color: colors.textMuted,
+    fontSize: 13,
   },
 });

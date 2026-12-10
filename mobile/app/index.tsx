@@ -1,11 +1,17 @@
 import React, { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, Animated, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
+import { useAuth } from '../src/context/AuthContext';
 import { Sparkles, ArrowRight, Video } from 'lucide-react-native';
 import { colors, spacing, borderRadius } from '../src/theme';
 
 export default function SplashScreen() {
   const router = useRouter();
+  const { isAuthenticated } = useAuth();
+
+  const handleStart = () => {
+    router.replace(isAuthenticated ? '/(tabs)' : '/auth');
+  };
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.85)).current;
 
@@ -23,10 +29,6 @@ export default function SplashScreen() {
       }),
     ]).start();
   }, []);
-
-  const handleStart = () => {
-    router.replace('/(tabs)');
-  };
 
   return (
     <View style={styles.container}>

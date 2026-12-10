@@ -61,7 +61,7 @@ export default function HomeScreen() {
               <BookOpen size={24} color={colors.secondary} />
             </View>
             <Text style={styles.gridTitle}>Learn Signs</Text>
-            <Text style={styles.gridDesc}>Browse 27 ISL sign cards & gestures</Text>
+            <Text style={styles.gridDesc}>Browse 154 real-life ISL word & number signs</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

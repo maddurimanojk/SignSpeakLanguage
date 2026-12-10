@@ -5,11 +5,16 @@ import { HeaderBar } from '../../src/components/HeaderBar';
 import { Card } from '../../src/components/Card';
 import { Button } from '../../src/components/Button';
 import { colors, spacing, borderRadius } from '../../src/theme';
+import { useAuth } from '../../src/context/AuthContext';
+import { useRouter } from 'expo-router';
+import { LogIn, LogOut, UserPlus, UserCheck } from 'lucide-react-native';
 import { AppSettings } from '../../src/types';
 import { getAppSettings, saveAppSettings, resetAppSettings } from '../../src/services/storage';
 import { checkBackendHealth } from '../../src/services/api';
 
 export default function SettingsScreen() {
+  const router = useRouter();
+  const { user, isAuthenticated, logout } = useAuth();
   const [settings, setSettings] = useState<AppSettings>({
     speechSpeed: 1.0,
     speechPitch: 1.0,
@@ -84,6 +89,44 @@ export default function SettingsScreen() {
       <HeaderBar title="Application Settings" />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Account Section: Register / Login / Logout */}
+        <Card style={styles.card}>
+          <View style={styles.cardTitleRow}>
+            <UserCheck size={20} color={colors.secondary} />
+            <Text style={styles.cardTitle}>Account Profile</Text>
+          </View>
+          {isAuthenticated && user ? (
+            <View style={{ gap: spacing.sm }}>
+              <Text style={{ color: colors.textPrimary, fontSize: 15, fontWeight: '700' }}>
+                {user.fullName}
+              </Text>
+              <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+                {user.email}
+              </Text>
+              <Button
+                title="Logout"
+                variant="danger"
+                icon={<LogOut size={16} color="#FFFFFF" />}
+                onPress={async () => {
+                  await logout();
+                  router.replace('/auth');
+                }}
+              />
+            </View>
+          ) : (
+            <View style={{ gap: spacing.sm }}>
+              <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
+                Not signed in yet. Register or Login to save your profile on this phone.
+              </Text>
+              <Button
+                title="Login / Register Account"
+                variant="primary"
+                icon={<LogIn size={16} color="#FFFFFF" />}
+                onPress={() => router.push('/auth')}
+              />
+            </View>
+          )}
+        </Card>
         {/* Backend Configuration Card */}
         <Card style={styles.card}>
           <View style={styles.cardTitleRow}>

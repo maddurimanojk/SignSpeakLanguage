@@ -1,5 +1,12 @@
 export type SignCategory = 'Basic' | 'People' | 'Food' | 'Places' | 'Emergency' | 'Phrases';
 
+export interface UserProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  createdAt: string;
+}
+
 export interface ISLSignItem {
   id: string;
   name: string;

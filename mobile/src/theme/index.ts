@@ -10,6 +10,7 @@ export const colors = {
   danger: '#EF4444',          // Alert red
   textPrimary: '#F8FAFC',     // High contrast main text
   textSecondary: '#94A3B8',   // Muted label text
+  textMuted: '#64748B',       // Subtle helper text
   textDark: '#0F172A',
   overlayBackground: 'rgba(15, 23, 42, 0.75)',
   landmarkJoint: '#38BDF8',    // Bright sky blue for hand joint overlay

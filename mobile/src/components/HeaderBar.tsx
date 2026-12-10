@@ -1,8 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Wifi, WifiOff } from 'lucide-react-native';
+import { ArrowLeft, LogIn, LogOut, Wifi, WifiOff } from 'lucide-react-native';
 import { colors, spacing, borderRadius } from '../theme';
+import { useAuth } from '../context/AuthContext';
 
 interface Props {
   title: string;
@@ -12,6 +13,18 @@ interface Props {
 
 export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendConnected = true }) => {
   const router = useRouter();
+  const { user, isAuthenticated, logout } = useAuth();
+
+  const handleAuthAction = async () => {
+    if (isAuthenticated) {
+      await logout();
+      router.replace('/auth');
+    } else {
+      router.push('/auth');
+    }
+  };
+
+  const firstName = user?.fullName ? user.fullName.split(' ')[0] : '';
 
   return (
     <View style={styles.container}>
@@ -25,21 +38,43 @@ export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendC
             <ArrowLeft size={20} color={colors.textPrimary} />
           </TouchableOpacity>
         )}
-        <Text style={styles.titleText}>{title}</Text>
+        <Text style={styles.titleText} numberOfLines={1}>{title}</Text>
       </View>
 
-      <View style={[styles.statusBadge, isBackendConnected ? styles.connectedBadge : styles.disconnectedBadge]}>
-        {isBackendConnected ? (
-          <>
-            <Wifi size={12} color={colors.accent} />
-            <Text style={[styles.statusText, { color: colors.accent }]}>AI Connected</Text>
-          </>
-        ) : (
-          <>
-            <WifiOff size={12} color={colors.warning} />
-            <Text style={[styles.statusText, { color: colors.warning }]}>Offline/Demo</Text>
-          </>
-        )}
+      <View style={styles.rightRow}>
+        <TouchableOpacity
+          style={[styles.authBtn, isAuthenticated ? styles.logoutBtn : styles.loginBtn]}
+          onPress={handleAuthAction}
+          accessibilityLabel={isAuthenticated ? 'Logout' : 'Login or Register'}
+        >
+          {isAuthenticated ? (
+            <>
+              <Text style={styles.logoutText} numberOfLines={1}>
+                {firstName} · Logout
+              </Text>
+              <LogOut size={12} color="#FCA5A5" />
+            </>
+          ) : (
+            <>
+              <LogIn size={12} color={colors.secondary} />
+              <Text style={styles.loginText}>Login</Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        <View style={[styles.statusBadge, isBackendConnected ? styles.connectedBadge : styles.disconnectedBadge]}>
+          {isBackendConnected ? (
+            <>
+              <Wifi size={12} color={colors.accent} />
+              <Text style={[styles.statusText, { color: colors.accent }]}>Online</Text>
+            </>
+          ) : (
+            <>
+              <WifiOff size={12} color={colors.warning} />
+              <Text style={[styles.statusText, { color: colors.warning }]}>Offline</Text>
+            </>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -59,15 +94,49 @@ const styles = StyleSheet.create({
   leftRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs,
+    flexShrink: 1,
+  },
+  rightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   backBtn: {
     padding: spacing.xs,
   },
   titleText: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '700',
     color: colors.textPrimary,
+  },
+  authBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: borderRadius.sm,
+    borderWidth: 1,
+  },
+  loginBtn: {
+    backgroundColor: 'rgba(6, 182, 212, 0.14)',
+    borderColor: 'rgba(6, 182, 212, 0.4)',
+  },
+  logoutBtn: {
+    backgroundColor: 'rgba(239, 68, 68, 0.14)',
+    borderColor: 'rgba(239, 68, 68, 0.35)',
+    maxWidth: 120,
+  },
+  loginText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.secondary,
+  },
+  logoutText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FCA5A5',
   },
   statusBadge: {
     flexDirection: 'row',

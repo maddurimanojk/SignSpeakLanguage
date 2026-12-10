@@ -1,0 +1,41 @@
+{
+  "name": "signspeak-ai-desktop",
+  "version": "1.0.0",
+  "description": "Standalone Windows Desktop App wrapper for SignSpeak AI",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist:win": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.signspeak.ai.desktop",
+    "productName": "SignSpeak AI",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web-dist"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "../web/public/icon-512.png"
+    }
+  }
+}

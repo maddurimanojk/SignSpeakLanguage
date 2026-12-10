@@ -1,8 +1,23 @@
 import { BackendHealthResponse, PredictionResponse } from '../types';
 
 export const LOCALHOST_BACKEND_URL = 'http://127.0.0.1:8000';
-export let ONLINE_BACKEND_URL =
-  import.meta.env.VITE_ONLINE_API_URL || 'https://odds-assist-equilibrium-nano.trycloudflare.com';
+
+function resolveOnlineBackendUrl(): string {
+  if (import.meta.env.VITE_ONLINE_API_URL) {
+    return import.meta.env.VITE_ONLINE_API_URL;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.location?.origin &&
+    window.location.protocol.startsWith('http') &&
+    !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.origin)
+  ) {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+  return 'https://odds-assist-equilibrium-nano.trycloudflare.com';
+}
+
+export let ONLINE_BACKEND_URL = resolveOnlineBackendUrl();
 
 const DEAD_LEGACY_HOSTS = ['signspeak-ai-api.onrender.com'];
 

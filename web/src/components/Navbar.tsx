@@ -13,6 +13,7 @@ import {
   Volume2,
   Eye,
   Type,
+  Download,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchBackendHealth, isInternetOnline, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL } from '../services/api';
@@ -22,6 +23,7 @@ export const Navbar: React.FC = () => {
   const [a11yOpen, setA11yOpen] = useState(false);
   const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(isInternetOnline());
   const [backendOnline, setBackendOnline] = useState<boolean>(false);
+  const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, logout, settings, updateSettings } = useAuth();
@@ -59,6 +61,26 @@ export const Navbar: React.FC = () => {
       window.removeEventListener('offline', syncConnection);
     };
   }, [settings.backendUrl, location.pathname]);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+    const onAppInstalled = () => setInstallPromptEvent(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPromptEvent) return;
+    await installPromptEvent.prompt();
+    setInstallPromptEvent(null);
+  };
 
   const isActive = (path: string) => {
     if (path === '/') return location.pathname === '/';
@@ -118,8 +140,19 @@ export const Navbar: React.FC = () => {
             ))}
           </div>
 
-          {/* Right Controls: Connection Mode, Accessibility, Auth */}
+          {/* Right Controls: Connection Mode, Install App, Accessibility, Auth */}
           <div className="hidden md:flex items-center gap-2.5 shrink-0 relative">
+            {installPromptEvent && (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                title="Install SignSpeak AI as a standalone app"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-extrabold hover:bg-cyan-500/25 transition-all"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Install App</span>
+              </button>
+            )}
             {/* Quick Online / Localhost Switcher */}
             <button
               type="button"

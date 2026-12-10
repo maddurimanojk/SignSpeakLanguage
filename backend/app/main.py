@@ -26,7 +26,7 @@ all_origins = list(set(origins + local_origins))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=all_origins,
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?|https://[a-z0-9-]+\.trycloudflare\.com",
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?|https://[a-z0-9-]+\.(trycloudflare\.com|vercel\.app|onrender\.com|up\.railway\.app|hf\.space)|capacitor://localhost|ionic://localhost",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

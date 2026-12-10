@@ -1,20 +1,16 @@
-# Render.com Blueprint for SignSpeak AI Deployment
+# Render.com Blueprint for SignSpeak AI (Unified Web + FastAPI AI Backend)
 services:
-  # FastAPI AI Backend Service
   - type: web
-    name: signspeak-ai-backend
+    name: signspeak-ai-app
     env: docker
-    dockerfilePath: backend/Dockerfile
+    dockerfilePath: ./Dockerfile
     region: oregon
     plan: free
     healthCheckPath: /health
     envVars:
+      - key: ENV
+        value: production
       - key: PORT
         value: 8000
-
-  # Web Research Platform
-  - type: web
-    name: signspeak-ai-web
-    env: static
-    buildCommand: cd web && npm install && npm run build
-    staticPublishPath: web/dist
+      - key: PYTHONPATH
+        value: /app/backend

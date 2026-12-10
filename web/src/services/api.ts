@@ -16,7 +16,7 @@ function resolveOnlineBackendUrl(): string {
   ) {
     return window.location.origin.replace(/\/+$/, '');
   }
-  return 'https://odds-assist-equilibrium-nano.trycloudflare.com';
+  return 'https://parish-allied-vault-establish.trycloudflare.com';
 }
 
 export let ONLINE_BACKEND_URL = resolveOnlineBackendUrl();

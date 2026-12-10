@@ -212,55 +212,64 @@ export async function fetchBackendHealth(
   }
 }
 
+async function fetchJsonWithTimeout<T>(
+  url: string,
+  options: RequestInit,
+  timeoutMs = 3200
+): Promise<T | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(timeoutId);
+    if (response.ok) return (await response.json()) as T;
+    return null;
+  } catch {
+    clearTimeout(timeoutId);
+    return null;
+  }
+}
+
 export async function predictLandmarks(landmarks: number[][], urlOverride?: string): Promise<PredictionResponse | null> {
   if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
-  try {
-    const response = await fetch(`${targetUrl}/predict`, {
+  return fetchJsonWithTimeout<PredictionResponse>(
+    `${targetUrl}/predict`,
+    {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ landmarks, timestamp: new Date().toISOString() }),
-    });
-    if (response.ok) return await response.json();
-    return null;
-  } catch (err) {
-    console.error('API Prediction error:', err);
-    return null;
-  }
+    },
+    2800
+  );
 }
 
 export async function predictSequence(sequence: number[][][], urlOverride?: string): Promise<PredictionResponse | null> {
   if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
-  try {
-    const response = await fetch(`${targetUrl}/predict/sequence`, {
+  return fetchJsonWithTimeout<PredictionResponse>(
+    `${targetUrl}/predict/sequence`,
+    {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sequence, timestamp: new Date().toISOString() }),
-    });
-    if (response.ok) return await response.json();
-    return null;
-  } catch (err) {
-    console.error('API Sequence Prediction error:', err);
-    return null;
-  }
+    },
+    3200
+  );
 }
 
 export async function predictImage(imageBase64: string, urlOverride?: string): Promise<PredictionResponse | null> {
   if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
-  try {
-    const response = await fetch(`${targetUrl}/predict/image`, {
+  return fetchJsonWithTimeout<PredictionResponse>(
+    `${targetUrl}/predict/image`,
+    {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image: imageBase64, timestamp: new Date().toISOString() }),
-    });
-    if (response.ok) return await response.json();
-    return null;
-  } catch (err) {
-    console.error('API Image Prediction error:', err);
-    return null;
-  }
+    },
+    3200
+  );
 }
 
 export async function pushPhoneCameraFrame(
@@ -269,17 +278,15 @@ export async function pushPhoneCameraFrame(
 ): Promise<{ status: string; frame_id: number; prediction: PredictionResponse } | null> {
   if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
-  try {
-    const response = await fetch(`${targetUrl}/camera/push`, {
+  return fetchJsonWithTimeout<{ status: string; frame_id: number; prediction: PredictionResponse }>(
+    `${targetUrl}/camera/push`,
+    {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image: imageBase64, source: 'phone' }),
-    });
-    if (response.ok) return await response.json();
-    return null;
-  } catch {
-    return null;
-  }
+    },
+    2800
+  );
 }
 
 export async function fetchLatestPhoneCameraFrame(
@@ -287,23 +294,17 @@ export async function fetchLatestPhoneCameraFrame(
 ): Promise<{ active: boolean; frame_id: number; image: string; prediction: PredictionResponse | null } | null> {
   if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
-  try {
-    const response = await fetch(`${targetUrl}/camera/latest`, { method: 'GET' });
-    if (response.ok) return await response.json();
-    return null;
-  } catch {
-    return null;
-  }
+  return fetchJsonWithTimeout<{ active: boolean; frame_id: number; image: string; prediction: PredictionResponse | null }>(
+    `${targetUrl}/camera/latest`,
+    { method: 'GET' },
+    2500
+  );
 }
 
 export async function clearPhoneCameraFrame(urlOverride?: string): Promise<void> {
   if (!isInternetOnline()) return;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
-  try {
-    await fetch(`${targetUrl}/camera/clear`, { method: 'POST' });
-  } catch {
-    // ignore
-  }
+  await fetchJsonWithTimeout(`${targetUrl}/camera/clear`, { method: 'POST' }, 2000);
 }
 
 export async function fetchDatasetSamplePrediction(
@@ -312,11 +313,7 @@ export async function fetchDatasetSamplePrediction(
 ): Promise<(PredictionResponse & { expected_sign?: string; sample_file?: string; total_samples?: number }) | null> {
   if (!isInternetOnline()) return null;
   const targetUrl = sanitizeBackendUrl(urlOverride || getBackendUrl());
-  try {
-    const response = await fetch(`${targetUrl}/samples/sequence/${index}`, { method: 'GET' });
-    if (response.ok) return await response.json();
-    return null;
-  } catch {
-    return null;
-  }
+  return fetchJsonWithTimeout<
+    PredictionResponse & { expected_sign?: string; sample_file?: string; total_samples?: number }
+  >(`${targetUrl}/samples/sequence/${index}`, { method: 'GET' }, 3200);
 }

@@ -97,6 +97,12 @@ export const Translate: React.FC = () => {
   const datasetIndexRef = useRef<number>(0);
   const backendAvailableRef = useRef<boolean>(false);
   const settingsRef = useRef(settings);
+  const stableSignRef = useRef<{ sign: string; count: number; lastSpokenAt: number }>({
+    sign: '',
+    count: 0,
+    lastSpokenAt: 0,
+  });
+  const hadHandOverlayRef = useRef<boolean>(false);
 
   useEffect(() => {
     backendAvailableRef.current = backendAvailable;
@@ -235,16 +241,18 @@ export const Translate: React.FC = () => {
   }, []);
 
   const handlePredictionResponse = useCallback(
-    (res: PredictionResponse | null) => {
+    (res: PredictionResponse | null, immediate = false) => {
       if (!res) return;
 
       const detected = Boolean(res.hand_detected && res.is_valid);
-      setHandDetected(detected);
+      setHandDetected((prev) => (prev === detected ? prev : detected));
 
       if (res.landmarks && res.landmarks.length > 0) {
-        drawHandOverlay(res.landmarks);
-      } else {
-        drawHandOverlay([]);
+        hadHandOverlayRef.current = true;
+        requestAnimationFrame(() => drawHandOverlay(res.landmarks || []));
+      } else if (hadHandOverlayRef.current) {
+        hadHandOverlayRef.current = false;
+        requestAnimationFrame(() => drawHandOverlay([]));
       }
 
       if (res.all_probabilities) {
@@ -253,26 +261,39 @@ export const Translate: React.FC = () => {
           .slice(0, 4);
         setTopProbs(sorted);
       } else {
-        setTopProbs([]);
+        setTopProbs((prev) => (prev.length === 0 ? prev : []));
       }
 
       if (detected && res.confidence >= settingsRef.current.confidenceThreshold) {
         setCurrentPrediction(res.sign);
         setCurrentConfidence(res.confidence);
 
-        setSentenceWords((prev) => {
-          if (prev.length === 0 || prev[prev.length - 1] !== res.sign) {
-            const updated = [...prev, res.sign];
-            if (settingsRef.current.autoSpeak) speakText(res.sign);
-            announce(`Detected sign ${res.sign} with ${Math.round(res.confidence * 100)} percent confidence`);
-            return updated;
-          }
-          return prev;
-        });
+        const prevStable = stableSignRef.current;
+        const nextCount = prevStable.sign === res.sign ? prevStable.count + 1 : 1;
+        stableSignRef.current = { ...prevStable, sign: res.sign, count: nextCount };
+
+        // Commit on 2 consecutive matching camera frames (or immediately for single-image/sample streams)
+        if (immediate || nextCount >= 2) {
+          setSentenceWords((prev) => {
+            if (prev.length === 0 || prev[prev.length - 1] !== res.sign) {
+              const updated = [...prev, res.sign];
+              const now = Date.now();
+              if (settingsRef.current.autoSpeak && now - stableSignRef.current.lastSpokenAt > 750) {
+                stableSignRef.current.lastSpokenAt = now;
+                speakText(res.sign);
+              }
+              announce(`Detected sign ${res.sign} with ${Math.round(res.confidence * 100)} percent confidence`);
+              return updated;
+            }
+            return prev;
+          });
+        }
       } else if (!detected) {
+        stableSignRef.current = { ...stableSignRef.current, sign: '', count: 0 };
         setCurrentPrediction('NO HAND');
         setCurrentConfidence(0);
       } else {
+        stableSignRef.current = { ...stableSignRef.current, sign: '', count: 0 };
         setCurrentPrediction(res.sign);
         setCurrentConfidence(res.confidence);
       }
@@ -282,6 +303,8 @@ export const Translate: React.FC = () => {
 
   const stopAllStreams = useCallback(() => {
     loopActiveRef.current = false;
+    stableSignRef.current = { sign: '', count: 0, lastSpokenAt: 0 };
+    hadHandOverlayRef.current = false;
     if (intervalRef.current) {
       clearTimeout(intervalRef.current);
       intervalRef.current = null;
@@ -317,12 +340,12 @@ export const Translate: React.FC = () => {
             captureCanvasRef.current = canvas;
           }
 
-          canvas.width = 256;
-          canvas.height = 192;
+          canvas.width = 224;
+          canvas.height = 168;
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const imageBase64 = canvas.toDataURL('image/jpeg', 0.7);
+            const imageBase64 = canvas.toDataURL('image/jpeg', 0.55);
 
             inFlightRef.current = true;
             try {
@@ -400,7 +423,7 @@ export const Translate: React.FC = () => {
           const res = await fetchDatasetSamplePrediction(idx, settingsRef.current.backendUrl);
           if (res) {
             setDatasetSampleName(res.sample_file || `Sample #${idx + 1}`);
-            handlePredictionResponse(res);
+            handlePredictionResponse(res, true);
           }
         } finally {
           inFlightRef.current = false;
@@ -655,7 +678,7 @@ export const Translate: React.FC = () => {
     reader.onload = async () => {
       const dataUrl = reader.result as string;
       const res = await predictImage(dataUrl, settings.backendUrl);
-      handlePredictionResponse(res);
+      handlePredictionResponse(res, true);
     };
     reader.readAsDataURL(file);
     e.target.value = '';

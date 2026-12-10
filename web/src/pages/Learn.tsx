@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
   Search,
   ShieldCheck,
   Volume2,
+  VolumeX,
   CheckCircle2,
   Play,
   ArrowRight,
@@ -14,17 +15,47 @@ import {
   Trophy,
   Flame,
   RotateCcw,
+  Sparkles,
+  Zap,
 } from 'lucide-react';
 import { ISL_CURRICULUM } from '../data/islCurriculum';
 import { useAuth } from '../context/AuthContext';
 import { ISLSignItem } from '../types';
 import { HandSignDiagram } from '../components/HandSignDiagram';
 
+const ESSENTIAL_SIGN_NAMES = [
+  'Hello / Namaste',
+  'Help',
+  'Water',
+  'Food / Eat',
+  'Yes',
+  'No',
+  'Thank You',
+  'Please',
+  'Doctor',
+  'Hospital',
+  'Home',
+  'Stop',
+];
+
+const SIMPLE_TOPICS: { id: string; emoji: string; label: string; sub: string }[] = [
+  { id: 'Essential', emoji: '⭐', label: '12 Important Signs', sub: 'Start here first (2 min)' },
+  { id: 'Emergency', emoji: '🚨', label: 'Help & Doctor', sub: 'Safety & health' },
+  { id: 'Food', emoji: '🍲', label: 'Food & Water', sub: 'Eating & drinking' },
+  { id: 'People', emoji: '👨‍👩‍👧', label: 'Family & People', sub: 'Mother, Father, Friend' },
+  { id: 'Places', emoji: '🏥', label: 'Home & Places', sub: 'Home, Hospital, Bus' },
+  { id: 'Phrases', emoji: '💬', label: 'Daily Talk', sub: 'Hello, Yes, No, Sorry' },
+  { id: 'Basic', emoji: '🔤', label: 'A-Z & 1-10', sub: 'Letters & numbers' },
+];
+
 export const Learn: React.FC = () => {
   const { settings } = useAuth();
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [simpleMode, setSimpleMode] = useState<boolean>(true);
+  const [autoVoice, setAutoVoice] = useState<boolean>(true);
+  const [selectedCategory, setSelectedCategory] = useState<string>('Essential');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
+
   const [learnedIds, setLearnedIds] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('signspeak_learned_signs') || '[]');
@@ -32,7 +63,7 @@ export const Learn: React.FC = () => {
       return [];
     }
   });
-  const [sessionIndex, setSessionIndex] = useState<number | null>(null);
+  const [sessionIndex, setSessionIndex] = useState<number | null>(0);
   const [challengeStreak, setChallengeStreak] = useState<number>(() => {
     try {
       return parseInt(localStorage.getItem('signspeak_challenge_streak') || '0', 10) || 0;
@@ -50,17 +81,31 @@ export const Learn: React.FC = () => {
     localStorage.setItem('signspeak_learned_signs', JSON.stringify(learnedIds));
   }, [learnedIds]);
 
-  const categories = ['All', 'Basic', 'People', 'Food', 'Places', 'Emergency', 'Phrases'];
+  const essentialSigns = useMemo(() => {
+    return ESSENTIAL_SIGN_NAMES.map((name) => ISL_CURRICULUM.find((s) => s.name === name)).filter(
+      (s): s is ISLSignItem => Boolean(s)
+    );
+  }, []);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { All: ISL_CURRICULUM.length };
+    const counts: Record<string, number> = {
+      All: ISL_CURRICULUM.length,
+      Essential: essentialSigns.length,
+    };
     for (const item of ISL_CURRICULUM) {
       counts[item.category] = (counts[item.category] || 0) + 1;
     }
     return counts;
-  }, []);
+  }, [essentialSigns.length]);
 
   const filteredSigns = useMemo(() => {
+    if (selectedCategory === 'Essential') {
+      const q = searchTerm.trim().toLowerCase();
+      return q
+        ? essentialSigns.filter((s) => s.name.toLowerCase().includes(q) || s.gestureHint.toLowerCase().includes(q))
+        : essentialSigns;
+    }
+
     return ISL_CURRICULUM.filter((sign) => {
       const matchesCategory = selectedCategory === 'All' || sign.category === selectedCategory;
       const matchesDifficulty = selectedDifficulty === 'All' || sign.difficulty === selectedDifficulty;
@@ -72,28 +117,41 @@ export const Learn: React.FC = () => {
         sign.gestureHint.toLowerCase().includes(q);
       return matchesCategory && matchesDifficulty && matchesSearch;
     });
-  }, [selectedCategory, selectedDifficulty, searchTerm]);
+  }, [essentialSigns, selectedCategory, selectedDifficulty, searchTerm]);
 
-  const speakSign = (text: string) => {
-    if (!('speechSynthesis' in window) || !text) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = settings.speechRate;
-    utterance.pitch = settings.speechPitch;
-    utterance.volume = settings.speechVolume;
-    if (settings.speechVoiceURI) {
-      const match = window.speechSynthesis.getVoices().find((v) => v.voiceURI === settings.speechVoiceURI);
-      if (match) utterance.voice = match;
-    }
-    window.speechSynthesis.speak(utterance);
-  };
+  const speakSign = useCallback(
+    (text: string, slower = false) => {
+      if (!('speechSynthesis' in window) || !text) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = slower ? Math.min(0.85, settings.speechRate) : settings.speechRate;
+      utterance.pitch = settings.speechPitch;
+      utterance.volume = settings.speechVolume;
+      if (settings.speechVoiceURI) {
+        const match = window.speechSynthesis.getVoices().find((v) => v.voiceURI === settings.speechVoiceURI);
+        if (match) utterance.voice = match;
+      }
+      window.speechSynthesis.speak(utterance);
+    },
+    [settings.speechPitch, settings.speechRate, settings.speechVoiceURI, settings.speechVolume]
+  );
 
   const toggleLearned = (id: string) => {
     setLearnedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
+  const openStepCardAt = (index: number, signsList = filteredSigns) => {
+    setQuizDeck(null);
+    const bounded = Math.max(0, Math.min(index, Math.max(0, signsList.length - 1)));
+    setSessionIndex(bounded);
+    const target = signsList[bounded];
+    if (autoVoice && target) {
+      speakSign(target.name, simpleMode);
+    }
+  };
+
   const startDailyChallenge = () => {
-    const pool = filteredSigns.length >= 4 ? filteredSigns : ISL_CURRICULUM;
+    const pool = filteredSigns.length >= 4 ? filteredSigns : essentialSigns;
     const shuffled = [...pool].sort(() => Math.random() - 0.5);
     const chosen = shuffled.slice(0, Math.min(5, shuffled.length));
     const deck = chosen.map((target) => {
@@ -118,7 +176,7 @@ export const Learn: React.FC = () => {
     setSelectedOption(option);
     if (option === current.target.name) {
       setQuizScore((prev) => prev + 1);
-      speakSign(current.target.name);
+      speakSign(current.target.name, true);
       if (!learnedIds.includes(current.target.id)) {
         setLearnedIds((prev) => [...prev, current.target.id]);
       }
@@ -146,30 +204,79 @@ export const Learn: React.FC = () => {
       : null;
 
   const progressPct = Math.round((learnedIds.length / ISL_CURRICULUM.length) * 100);
+  const fullCategories = ['Essential', 'All', 'Emergency', 'Food', 'People', 'Places', 'Phrases', 'Basic'];
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Top Header + Learning Session Progress */}
-      <div className="glass-panel p-8 sm:p-10 rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="space-y-6 pb-12">
+      {/* Simple Mode / Full Mode Top Bar */}
+      <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-950 to-slate-900 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-bold uppercase tracking-wider">
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              AI-Supported ISL Learning Curriculum ({ISL_CURRICULUM.length} Signs)
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSimpleMode(true);
+                  setSelectedCategory('Essential');
+                  setSelectedDifficulty('All');
+                  setSearchTerm('');
+                  setSessionIndex(0);
+                }}
+                className={`px-4 py-2 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
+                  simpleMode
+                    ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/25'
+                    : 'bg-slate-800 text-slate-300 hover:text-white'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                Easy Quick Learn
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSimpleMode(false);
+                  if (selectedCategory === 'Essential') setSelectedCategory('All');
+                }}
+                className={`px-4 py-2 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
+                  !simpleMode
+                    ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/25'
+                    : 'bg-slate-800 text-slate-300 hover:text-white'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+                All {ISL_CURRICULUM.length} Signs
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAutoVoice((v) => !v)}
+                className={`px-3.5 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 border transition-all ${
+                  autoVoice
+                    ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
+                    : 'bg-slate-900 border-slate-700 text-slate-400'
+                }`}
+              >
+                {autoVoice ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                Voice: {autoVoice ? 'ON' : 'OFF'}
+              </button>
             </div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-              Learn Indian Sign Language (ISL)
+
+            <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
+              {simpleMode ? 'Learn Signs with Hand Pictures' : `Learn Indian Sign Language (${ISL_CURRICULUM.length} Signs)`}
             </h1>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Master {ISL_CURRICULUM.length} AI-model-supported ISL gestures across alphabets, numbers, people, daily food, places, emergency, and conversational phrases with voice playback.
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+              {simpleMode
+                ? 'No reading needed: look at the hand picture, tap Hear Sound, and copy the hand movement step by step.'
+                : `Browse and practice all ${ISL_CURRICULUM.length} AI-supported signs across daily life categories.`}
             </p>
           </div>
 
           <div className="glass-badge p-5 rounded-2xl border border-slate-800 min-w-[260px] space-y-3">
             <div className="flex items-center justify-between text-xs font-bold">
-              <span className="text-slate-300">Session Progress</span>
+              <span className="text-slate-300">{simpleMode ? 'Signs You Know' : 'Session Progress'}</span>
               <span className="text-cyan-400">
                 {learnedIds.length} / {ISL_CURRICULUM.length} ({progressPct}%)
               </span>
@@ -184,14 +291,13 @@ export const Learn: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setQuizDeck(null);
-                  setSessionIndex(0);
+                  setSelectedCategory('Essential');
+                  openStepCardAt(0, essentialSigns);
                 }}
-                disabled={filteredSigns.length === 0}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-extrabold flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50"
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-xs font-black flex items-center justify-center gap-2 hover:opacity-95"
               >
-                <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                Start Guided Learning Session
+                <Zap className="w-4 h-4" aria-hidden="true" />
+                Quick Learn: 12 Important Signs
               </button>
               <button
                 type="button"
@@ -199,25 +305,56 @@ export const Learn: React.FC = () => {
                 className="w-full py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-extrabold flex items-center justify-center gap-2 hover:bg-amber-500/25"
               >
                 <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
-                Daily 5-Sign Challenge ({challengeStreak} Streak <Flame className="w-3.5 h-3.5 text-orange-400 inline" />)
+                5-Sign Picture Game ({challengeStreak} <Flame className="w-3.5 h-3.5 text-orange-400 inline" />)
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Daily 5-Sign Visual Hand Challenge */}
+      {/* Big Icon Topic Picker (Simple & Fast for Anyone) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        {SIMPLE_TOPICS.map((topic) => {
+          const active = selectedCategory === topic.id;
+          return (
+            <button
+              key={topic.id}
+              type="button"
+              onClick={() => {
+                setSelectedCategory(topic.id);
+                setSelectedDifficulty('All');
+                const nextList =
+                  topic.id === 'Essential'
+                    ? essentialSigns
+                    : ISL_CURRICULUM.filter((s) => s.category === topic.id);
+                openStepCardAt(0, nextList);
+              }}
+              className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col gap-1 ${
+                active
+                  ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-lg shadow-cyan-500/10'
+                  : 'bg-slate-900/80 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
+              }`}
+            >
+              <span className="text-2xl leading-none">{topic.emoji}</span>
+              <span className="text-xs font-black leading-tight mt-1">{topic.label}</span>
+              <span className="text-[11px] text-slate-400 leading-tight">{topic.sub}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 5-Sign Picture Game */}
       {quizDeck && (
         <div
           role="region"
-          aria-label="Daily 5-Sign Challenge Quiz"
+          aria-label="5-Sign Picture Game"
           className="glass-panel p-6 sm:p-8 rounded-3xl border border-amber-500/40 bg-slate-900/95 space-y-5 shadow-2xl"
         >
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
             <div className="flex items-center gap-2.5 flex-wrap">
               <span className="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-extrabold inline-flex items-center gap-1.5">
                 <Trophy className="w-3.5 h-3.5" />
-                Daily Challenge • {quizFinished ? 'Completed' : `Question ${quizIndex + 1} of ${quizDeck.length}`}
+                Picture Game • {quizFinished ? 'Done!' : `${quizIndex + 1} of ${quizDeck.length}`}
               </span>
               <span className="px-2.5 py-1 rounded-full bg-slate-800 text-cyan-300 text-xs font-bold">
                 Score: {quizScore} / {quizDeck.length}
@@ -226,7 +363,7 @@ export const Learn: React.FC = () => {
             <button
               type="button"
               onClick={() => setQuizDeck(null)}
-              aria-label="Close daily challenge"
+              aria-label="Close picture game"
               className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white"
             >
               <X className="w-4 h-4" />
@@ -237,23 +374,21 @@ export const Learn: React.FC = () => {
             <div className="text-center space-y-4 py-6">
               <Trophy className="w-12 h-12 text-amber-400 mx-auto" />
               <h2 className="text-2xl font-black text-white">
-                Challenge Complete: {quizScore} / {quizDeck.length} Correct
+                Great Job! {quizScore} / {quizDeck.length} Correct
               </h2>
               <p className="text-sm text-slate-300 max-w-md mx-auto">
                 {quizScore >= Math.ceil(quizDeck.length * 0.6)
-                  ? `Great work! Your learning streak is now ${challengeStreak}. Correctly identified signs have been marked as mastered.`
-                  : 'Keep practicing! Score at least 3/5 to extend your daily challenge streak.'}
+                  ? `Awesome! Your learning streak is now ${challengeStreak}.`
+                  : 'Good try! Play one more quick round to build your streak.'}
               </p>
-              <div className="flex justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={startDailyChallenge}
-                  className="px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 hover:bg-amber-400"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Play Another 5-Sign Round
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={startDailyChallenge}
+                className="px-6 py-3 rounded-xl bg-amber-500 text-slate-950 text-sm font-black inline-flex items-center gap-2 hover:bg-amber-400"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Play Again
+              </button>
             </div>
           ) : (
             (() => {
@@ -262,18 +397,23 @@ export const Learn: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
                   <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
                     <HandSignDiagram sign={currentQ.target} />
-                    <p className="text-xs text-cyan-300 font-semibold leading-relaxed">
-                      Hint: {currentQ.target.gestureHint}
-                    </p>
-                    <span className="text-[11px] text-slate-400 block">
-                      Category: {currentQ.target.category} • Meaning clue: {currentQ.target.description}
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm text-cyan-300 font-bold leading-relaxed">
+                        👉 {currentQ.target.gestureHint}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => speakSign(currentQ.target.gestureHint, true)}
+                        className="shrink-0 p-2.5 rounded-xl bg-cyan-500/15 text-cyan-300"
+                        title="Hear hint aloud"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-4">
-                    <h3 className="text-xl font-black text-white">
-                      Which ISL sign matches this hand posture?
-                    </h3>
+                    <h3 className="text-xl font-black text-white">Which sign matches this hand picture?</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {currentQ.options.map((option) => {
                         const isPicked = selectedOption === option;
@@ -294,7 +434,7 @@ export const Learn: React.FC = () => {
                             type="button"
                             disabled={selectedOption !== null}
                             onClick={() => handleAnswerQuiz(option)}
-                            className={`p-3.5 rounded-2xl border text-left font-extrabold text-sm transition-all ${btnClass}`}
+                            className={`p-4 rounded-2xl border text-left font-black text-base transition-all ${btnClass}`}
                           >
                             {option}
                           </button>
@@ -305,20 +445,20 @@ export const Learn: React.FC = () => {
                     {selectedOption !== null && (
                       <div className="flex items-center justify-between pt-2">
                         <span
-                          className={`text-xs font-extrabold ${
+                          className={`text-sm font-black ${
                             selectedOption === currentQ.target.name ? 'text-emerald-400' : 'text-amber-300'
                           }`}
                         >
                           {selectedOption === currentQ.target.name
-                            ? 'Correct! Added to your mastered signs.'
+                            ? '✓ Correct!'
                             : `Answer: ${currentQ.target.name}`}
                         </span>
                         <button
                           type="button"
                           onClick={handleNextQuizQuestion}
-                          className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-black inline-flex items-center gap-1"
+                          className="px-5 py-2.5 rounded-xl bg-cyan-500 text-slate-950 text-sm font-black inline-flex items-center gap-1"
                         >
-                          {quizIndex + 1 >= quizDeck.length ? 'Finish Challenge' : 'Next Sign'}
+                          {quizIndex + 1 >= quizDeck.length ? 'See Score' : 'Next'}
                           <ChevronRight className="w-4 h-4" />
                         </button>
                       </div>
@@ -331,26 +471,28 @@ export const Learn: React.FC = () => {
         </div>
       )}
 
-      {/* Guided Interactive Practice Session Card */}
-      {activeSessionSign && (
+      {/* Step-by-Step Big Visual Lesson Card */}
+      {activeSessionSign && !quizDeck && (
         <div
           role="region"
-          aria-label="Active Guided Learning Session"
-          className="glass-panel p-6 sm:p-8 rounded-3xl border border-cyan-500/40 bg-slate-900/95 space-y-5 shadow-2xl"
+          aria-label="Step-by-Step Hand Sign Lesson"
+          className="glass-panel p-6 sm:p-8 rounded-3xl border-2 border-cyan-500/40 bg-slate-900/95 space-y-5 shadow-2xl"
         >
           <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-            <div className="flex items-center gap-2.5">
-              <span className="px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-extrabold">
-                Guided Session • Card {(sessionIndex ?? 0) + 1} of {filteredSigns.length}
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="px-3.5 py-1.5 rounded-full bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-black">
+                Step {(sessionIndex ?? 0) + 1} of {filteredSigns.length}
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
-                AI Model Supported
-              </span>
+              {learnedIds.includes(activeSessionSign.id) && (
+                <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-black">
+                  ✓ Learned
+                </span>
+              )}
             </div>
             <button
               type="button"
               onClick={() => setSessionIndex(null)}
-              aria-label="Close guided learning session"
+              aria-label="Close big sign card"
               className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white"
             >
               <X className="w-4 h-4" />
@@ -358,80 +500,82 @@ export const Learn: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
-            <div className="space-y-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                {activeSessionSign.category} • {activeSessionSign.difficulty}
-              </span>
-              <h2 className="text-3xl font-black text-white">{activeSessionSign.name}</h2>
-              <p className="text-sm text-slate-300 leading-relaxed">{activeSessionSign.description}</p>
+            <div className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800">
+              <HandSignDiagram sign={activeSessionSign} />
             </div>
 
-            <div className="p-5 rounded-2xl bg-slate-950 border border-slate-800 space-y-4">
-              <HandSignDiagram sign={activeSessionSign} />
-
+            <div className="space-y-4">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-400 block mb-1">
-                  Gesture Posture Instructions
+                <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                  Word / Sign
                 </span>
-                <p className="text-sm text-slate-200 font-medium leading-relaxed">
+                <h2 className="text-3xl sm:text-5xl font-black text-white mt-1">{activeSessionSign.name}</h2>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-400 block">
+                  How to Make This Hand Sign
+                </span>
+                <p className="text-base sm:text-lg text-white font-bold leading-snug">
                   👉 {activeSessionSign.gestureHint}
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => speakSign(activeSessionSign.name)}
-                  className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold inline-flex items-center gap-1.5"
+                  onClick={() => speakSign(activeSessionSign.name, true)}
+                  className="py-3.5 px-4 rounded-2xl bg-cyan-500 text-slate-950 font-black text-sm inline-flex items-center justify-center gap-2 hover:bg-cyan-400"
                 >
-                  <Volume2 className="w-4 h-4" />
-                  Speak Word
+                  <Volume2 className="w-5 h-5" />
+                  Hear Word
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => toggleLearned(activeSessionSign.id)}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border ${
-                    learnedIds.includes(activeSessionSign.id)
-                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                      : 'bg-slate-900 border-slate-700 text-slate-200'
-                  }`}
+                  onClick={() => {
+                    if (!learnedIds.includes(activeSessionSign.id)) {
+                      toggleLearned(activeSessionSign.id);
+                    }
+                    const next = Math.min(filteredSigns.length - 1, (sessionIndex ?? 0) + 1);
+                    if (next > (sessionIndex ?? 0)) {
+                      openStepCardAt(next);
+                    }
+                  }}
+                  className="py-3.5 px-4 rounded-2xl bg-emerald-500 text-slate-950 font-black text-sm inline-flex items-center justify-center gap-2 hover:bg-emerald-400"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  {learnedIds.includes(activeSessionSign.id) ? 'Learned ✓' : 'Mark as Learned'}
+                  <CheckCircle2 className="w-5 h-5" />
+                  {learnedIds.includes(activeSessionSign.id) ? 'I Know This ✓' : 'Got It & Next →'}
                 </button>
-
-                <Link
-                  to="/translate"
-                  className="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-extrabold inline-flex items-center gap-1.5"
-                >
-                  Try in Translator
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
               </div>
+
+              <Link
+                to="/translate"
+                className="w-full py-3 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-extrabold flex items-center justify-center gap-2"
+              >
+                <Play className="w-4 h-4 text-cyan-400" />
+                Practice on Live Camera
+                <ArrowRight className="w-4 h-4" />
+              </Link>
             </div>
           </div>
 
           <div className="flex items-center justify-between pt-2">
             <button
               type="button"
-              onClick={() => setSessionIndex((i) => Math.max(0, (i ?? 0) - 1))}
+              onClick={() => openStepCardAt(Math.max(0, (sessionIndex ?? 0) - 1))}
               disabled={(sessionIndex ?? 0) <= 0}
-              className="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40"
+              className="px-5 py-3 rounded-xl bg-slate-800 text-white text-sm font-black inline-flex items-center gap-1.5 disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" />
-              Previous Sign
+              Back
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                const next = Math.min(filteredSigns.length - 1, (sessionIndex ?? 0) + 1);
-                setSessionIndex(next);
-                speakSign(filteredSigns[next]?.name || '');
-              }}
+              onClick={() => openStepCardAt(Math.min(filteredSigns.length - 1, (sessionIndex ?? 0) + 1))}
               disabled={(sessionIndex ?? 0) >= filteredSigns.length - 1}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-40"
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-black inline-flex items-center gap-1.5 disabled:opacity-40"
             >
               Next Sign
               <ChevronRight className="w-4 h-4" />
@@ -440,124 +584,128 @@ export const Learn: React.FC = () => {
         </div>
       )}
 
-      {/* Filter and Search Controls */}
-      <div className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="relative flex-1 w-full">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-              <Search className="w-4 h-4" aria-hidden="true" />
+      {/* Search & Full Filter Bar (Always reachable, cleaner in Simple Mode) */}
+      {!simpleMode && (
+        <div className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="relative flex-1 w-full">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
+                <Search className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <input
+                type="text"
+                aria-label="Search ISL signs"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={`Search across ${ISL_CURRICULUM.length} ISL signs...`}
+                className="block w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-sm font-medium transition-all"
+              />
             </div>
-            <input
-              type="text"
-              aria-label="Search ISL signs"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder={`Search across ${ISL_CURRICULUM.length} ISL signs, descriptions, or gesture hints...`}
-              className="block w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-sm font-medium transition-all"
-            />
+
+            <select
+              aria-label="Filter by difficulty"
+              value={selectedDifficulty}
+              onChange={(e) => setSelectedDifficulty(e.target.value)}
+              className="w-full md:w-auto px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs font-bold focus:outline-none focus:border-cyan-500"
+            >
+              <option value="All">All Levels</option>
+              <option value="Easy">Easy</option>
+              <option value="Medium">Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
           </div>
 
-          <select
-            aria-label="Filter by difficulty"
-            value={selectedDifficulty}
-            onChange={(e) => setSelectedDifficulty(e.target.value)}
-            className="w-full md:w-auto px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white text-xs font-bold focus:outline-none focus:border-cyan-500"
-          >
-            <option value="All">All Difficulties</option>
-            <option value="Easy">Easy</option>
-            <option value="Medium">Medium</option>
-            <option value="Hard">Hard</option>
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {fullCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setSessionIndex(0);
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+                  selectedCategory === cat
+                    ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md'
+                    : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
+                }`}
+              >
+                {cat} ({categoryCounts[cat] || 0})
+              </button>
+            ))}
+          </div>
         </div>
+      )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => {
-                setSelectedCategory(cat);
-                setSessionIndex(null);
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
-                selectedCategory === cat
-                  ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md'
-                  : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700'
-              }`}
-            >
-              {cat} ({categoryCounts[cat] || 0})
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredSigns.map((sign) => {
+      {/* Visual Hand Sign Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {filteredSigns.map((sign, idx) => {
           const isLearned = learnedIds.includes(sign.id);
           return (
             <div
               key={sign.id}
-              className={`glass-panel p-6 rounded-3xl border space-y-4 transition-all group flex flex-col justify-between ${
-                isLearned ? 'border-emerald-500/40' : 'border-slate-800 hover:border-cyan-500/40'
+              className={`glass-panel p-5 rounded-3xl border space-y-4 transition-all group flex flex-col justify-between ${
+                isLearned ? 'border-emerald-500/50 bg-emerald-950/10' : 'border-slate-800 hover:border-cyan-500/50'
               }`}
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-300 text-[11px] font-extrabold uppercase">
-                    {sign.category} • {sign.difficulty}
-                  </span>
-
-                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-[10px] font-bold flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" aria-hidden="true" />
-                    AI Model Supported
-                  </span>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-2xl font-black text-white group-hover:text-cyan-400 transition-colors">
+                    {sign.name}
+                  </h3>
+                  {!simpleMode && (
+                    <span className="text-[11px] font-bold text-slate-400">
+                      {sign.category} • {sign.difficulty}
+                    </span>
+                  )}
                 </div>
 
-                <h3 className="text-xl font-extrabold text-white group-hover:text-cyan-400 transition-colors">
-                  {sign.name}
-                </h3>
-
-                <p className="text-xs text-slate-400 leading-relaxed">{sign.description}</p>
+                {!simpleMode ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-[10px] font-bold flex items-center gap-1 shrink-0">
+                    <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                    AI Supported
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openStepCardAt(idx)}
+                    className="px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-extrabold shrink-0"
+                  >
+                    Big View
+                  </button>
+                )}
               </div>
 
-              <div className="pt-4 border-t border-slate-800/80 space-y-3">
-                <HandSignDiagram sign={sign} compact />
+              <HandSignDiagram sign={sign} compact />
 
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                    Gesture Posture Hint
-                  </span>
-                  <p className="text-xs text-slate-300 font-medium bg-slate-950 p-3 rounded-xl border border-slate-800 leading-relaxed">
-                    👉 {sign.gestureHint}
-                  </p>
-                </div>
+              <p className="text-sm text-slate-200 font-semibold bg-slate-950 p-3.5 rounded-xl border border-slate-800 leading-relaxed">
+                👉 {sign.gestureHint}
+              </p>
 
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => speakSign(sign.name)}
-                    aria-label={`Listen to ${sign.name}`}
-                    className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-cyan-400 hover:border-cyan-500/40 text-xs font-bold inline-flex items-center gap-1.5"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    Speak
-                  </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => speakSign(sign.name, true)}
+                  aria-label={`Listen to ${sign.name}`}
+                  className="py-2.5 px-3 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 text-xs font-black inline-flex items-center justify-center gap-1.5"
+                >
+                  <Volume2 className="w-4 h-4" aria-hidden="true" />
+                  Hear
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() => toggleLearned(sign.id)}
-                    aria-pressed={isLearned}
-                    className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-all ${
-                      isLearned
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    {isLearned ? 'Learned' : 'Mark Learned'}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleLearned(sign.id)}
+                  aria-pressed={isLearned}
+                  className={`py-2.5 px-3 rounded-xl text-xs font-black inline-flex items-center justify-center gap-1.5 border transition-all ${
+                    isLearned
+                      ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
+                      : 'bg-slate-900 border-slate-700 text-slate-200 hover:text-white'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  {isLearned ? 'Done ✓' : 'Got It'}
+                </button>
               </div>
             </div>
           );

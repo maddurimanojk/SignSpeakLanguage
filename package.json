@@ -10,5 +10,8 @@
     "start:web": "npm --prefix web run dev",
     "build:web": "npm --prefix web run build",
     "start:all": "powershell -ExecutionPolicy Bypass -File start_all.ps1"
+  },
+  "dependencies": {
+    "jpeg-js": "^0.4.4"
   }
 }

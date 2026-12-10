@@ -1,0 +1,345 @@
+import fs from 'fs';
+import path from 'path';
+import jpeg from 'jpeg-js';
+
+let cachedSigns = null;
+function loadSigns154() {
+  if (cachedSigns) return cachedSigns;
+  const candidates = [
+    path.join(process.cwd(), 'backend', 'app', 'data', 'isl_signs_154.json'),
+    path.join(process.cwd(), 'web', 'public', 'isl_signs_154.json'),
+    path.join(process.cwd(), '..', 'backend', 'app', 'data', 'isl_signs_154.json'),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) {
+      cachedSigns = JSON.parse(fs.readFileSync(p, 'utf8'));
+      return cachedSigns;
+    }
+  }
+  cachedSigns = [];
+  return cachedSigns;
+}
+
+function deriveProfile(sign) {
+  const name = (sign.name || '').toLowerCase();
+  const hint = `${sign.gestureHint || ''} ${sign.description || ''}`.toLowerCase();
+  const twoHands = [
+    'both palm',
+    'both hand',
+    'both fist',
+    'clap',
+    'palm onto',
+    'other palm',
+    'together',
+    'namaste',
+    'hands face',
+    'roof',
+  ].some((k) => hint.includes(k));
+
+  let motion = 'steady';
+  if (hint.includes('circle') || hint.includes('rub')) motion = 'circle';
+  else if (hint.includes('wave') || hint.includes('shake') || hint.includes('wiggle')) motion = 'wave';
+  else if (hint.includes('tap') || hint.includes('touch')) motion = 'tap';
+  else if (hint.includes('raise') || hint.includes('upward') || hint.includes(' up')) motion = 'up';
+  else if (hint.includes('lower') || hint.includes('downward') || hint.includes(' down')) motion = 'down';
+
+  let orientation = 'up';
+  if (hint.includes('point down') || hint.includes('downward') || hint.includes('palm down')) orientation = 'down';
+  else if (hint.includes('sideways') || hint.includes('point left') || hint.includes('point right')) orientation = 'side';
+
+  let fingers = ['up', 'up', 'up', 'up', 'up'];
+  let shape = 'open_palm';
+  if (name === '0' || name === 'zero' || name.includes('zero') || hint.includes('round o')) {
+    fingers = ['pinch', 'pinch', 'down', 'down', 'down'];
+    shape = 'o_pinch';
+  } else if (name === '1' || name === 'one' || (name.includes('one') && sign.category === 'Basic')) {
+    fingers = ['down', 'up', 'down', 'down', 'down'];
+    shape = 'one_index';
+  } else if (name === '2' || name === 'two' || (name.includes('two') && sign.category === 'Basic')) {
+    fingers = ['down', 'up', 'up', 'down', 'down'];
+    shape = 'two_v';
+  } else if (name === '3' || name === 'three' || (name.includes('three') && sign.category === 'Basic')) {
+    fingers = ['up', 'up', 'up', 'down', 'down'];
+    shape = 'three';
+  } else if (name === '4' || name === 'four' || (name.includes('four') && sign.category === 'Basic')) {
+    fingers = ['down', 'up', 'up', 'up', 'up'];
+    shape = 'four';
+  } else if (name === '5' || name === 'five' || (name.includes('five') && sign.category === 'Basic')) {
+    fingers = ['up', 'up', 'up', 'up', 'up'];
+    shape = 'open_palm';
+  } else if (hint.includes('thumb') && hint.includes('up')) {
+    fingers = ['up', 'down', 'down', 'down', 'down'];
+    shape = 'thumbs_up';
+  } else if (hint.includes('thumb') && hint.includes('down')) {
+    fingers = ['up', 'down', 'down', 'down', 'down'];
+    orientation = 'down';
+    shape = 'thumbs_down';
+  } else if (hint.includes('pinky') || name.includes('phone') || name.includes('call') || name.includes('water') || name.includes('drink')) {
+    fingers = ['up', 'down', 'down', 'down', 'up'];
+    shape = 'shaka_phone';
+  } else if (hint.includes('fist') || hint.includes('closed hand')) {
+    fingers = ['down', 'down', 'down', 'down', 'down'];
+    shape = 'fist';
+  } else if (hint.includes('pinch') || hint.includes('eat') || name.includes('food') || name.includes('rice') || name.includes('salt')) {
+    fingers = ['pinch', 'pinch', 'pinch', 'down', 'down'];
+    shape = 'pinch';
+  } else if (hint.includes('two finger') || hint.includes('peace') || hint.includes('walk') || hint.includes('look') || name.includes('see')) {
+    fingers = ['down', 'up', 'up', 'down', 'down'];
+    shape = 'two_v';
+  } else if (hint.includes('index') || hint.includes('point')) {
+    fingers = ['down', 'up', 'down', 'down', 'down'];
+    shape = 'one_index';
+  } else if (hint.includes('cup') || hint.includes('claw') || hint.includes('c-shape')) {
+    fingers = ['up', 'bent', 'bent', 'bent', 'bent'];
+    shape = 'cupped';
+  }
+
+  return { fingers, shape, twoHands, motion, orientation };
+}
+
+function dist(a, b) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}
+
+export function matchFromLandmarks(pts, category, prevPts) {
+  const signs = loadSigns154();
+  if (!pts || pts.length < 21 || signs.length === 0) {
+    return {
+      sign: 'NO_HAND_DETECTED',
+      confidence: 0,
+      is_valid: false,
+      hand_detected: false,
+      inference_mode: 'VERCEL_CLOUD_ISL_154',
+      candidates: [],
+      landmarks: [],
+    };
+  }
+
+  const wrist = pts[0];
+  const indexMcp = pts[5];
+  const middleMcp = pts[9];
+  const pinkyMcp = pts[17];
+  const palmSize = Math.max(dist(wrist, middleMcp), 1e-4);
+
+  const fingerState = (pipIdx, tipIdx) => {
+    const dp = dist(wrist, pts[pipIdx]);
+    const dt = dist(wrist, pts[tipIdx]);
+    if (dt > dp * 1.13 && dt > palmSize * 1.25) return 'up';
+    if (dt >= dp * 0.94) return 'bent';
+    return 'down';
+  };
+
+  let indexS = fingerState(6, 8);
+  let middleS = fingerState(10, 12);
+  const ringS = fingerState(14, 16);
+  const pinkyS = fingerState(18, 20);
+
+  const thumbTip = pts[4];
+  const pinchI = dist(thumbTip, pts[8]) / palmSize;
+  const pinchM = dist(thumbTip, pts[12]) / palmSize;
+  const thumbReach = dist(thumbTip, pinkyMcp) / palmSize;
+  const thumbOut = dist(thumbTip, indexMcp) / palmSize;
+
+  let thumbS = 'down';
+  if (pinchI < 0.42 || pinchM < 0.45) {
+    thumbS = 'pinch';
+    if (pinchI < 0.42 && indexS !== 'down') indexS = 'pinch';
+    if (pinchM < 0.45 && middleS === 'bent') middleS = 'pinch';
+  } else if (thumbReach > 1.05 || thumbOut > 0.65) {
+    thumbS = 'up';
+  }
+
+  const spreadRatio = dist(pts[8], pts[20]) / palmSize;
+  const spread = spreadRatio > 0.9 ? 'wide' : spreadRatio < 0.45 ? 'tight' : 'normal';
+  const dx = middleMcp[0] - wrist[0];
+  const dy = middleMcp[1] - wrist[1];
+  const orientation = Math.abs(dx) > Math.abs(dy) * 1.3 ? 'side' : dy > 0.04 ? 'down' : 'up';
+
+  let motion = 'steady';
+  if (prevPts && prevPts.length >= 21) {
+    const mdx = wrist[0] - prevPts[0][0];
+    const mdy = wrist[1] - prevPts[0][1];
+    if (Math.abs(mdx) > 0.055 && Math.abs(mdx) >= Math.abs(mdy)) motion = 'wave';
+    else if (mdy < -0.045) motion = 'up';
+    else if (mdy > 0.045) motion = 'down';
+    else if (Math.hypot(mdx, mdy) > 0.03) motion = 'circle';
+  }
+
+  const obsF = [thumbS, indexS, middleS, ringS, pinkyS];
+  const upCount = [indexS, middleS, ringS, pinkyS].filter((f) => f === 'up').length;
+  const cat = (category || '').trim().toLowerCase();
+  const pool = !cat || cat === 'all' || cat === 'all 154'
+    ? signs
+    : signs.filter((s) => (s.category || '').toLowerCase() === cat);
+  const activePool = pool.length > 0 ? pool : signs;
+
+  const weights = [1.1, 1.5, 1.2, 1.0, 1.3];
+  const scored = activePool.map((item) => {
+    const prof = deriveProfile(item);
+    let fs = 0;
+    for (let i = 0; i < 5; i++) {
+      if (obsF[i] === prof.fingers[i]) fs += weights[i];
+      else if (obsF[i] === 'bent' || prof.fingers[i] === 'bent') fs += weights[i] * 0.45;
+    }
+    let score = fs / 6.1;
+    if (prof.orientation === orientation) score += 0.08;
+    if (motion !== 'steady' && prof.motion === motion) score += 0.14;
+    if (prof.shape === 'thumbs_up' && thumbS === 'up' && upCount === 0 && orientation !== 'down') {
+      score += ['Yes', 'Good'].includes(item.name) ? 0.22 : 0.12;
+    } else if (prof.shape === 'shaka_phone' && thumbS === 'up' && pinkyS === 'up' && indexS === 'down') {
+      score += ['Water', 'Phone / Mobile', 'Call Me', 'Drink'].includes(item.name) ? 0.22 : 0.10;
+    } else if (prof.shape === 'pinch' && thumbS === 'pinch') {
+      score += ['Food / Eat', 'Rice', 'Tea', 'Hungry'].includes(item.name) ? 0.20 : 0.10;
+    } else if (prof.shape === 'one_index' && upCount === 1 && indexS === 'up') {
+      score += item.name.toLowerCase().includes('one') || ['1', 'Wait', 'I / Me'].includes(item.name) ? 0.20 : 0.08;
+    } else if (prof.shape === 'two_v' && upCount === 2 && indexS === 'up' && middleS === 'up') {
+      score += item.name.toLowerCase().includes('two') || ['2', 'Walk', 'Look / Watch'].includes(item.name) ? 0.20 : 0.08;
+    } else if (prof.shape === 'three' && thumbS === 'up' && indexS === 'up' && middleS === 'up' && ringS === 'down') {
+      score += item.name.toLowerCase().includes('three') || item.name === '3' ? 0.22 : 0.08;
+    } else if (prof.shape === 'four' && thumbS === 'down' && upCount === 4) {
+      score += item.name.toLowerCase().includes('four') || item.name === '4' ? 0.22 : 0.08;
+    } else if (prof.shape === 'open_palm' && thumbS === 'up' && upCount === 4) {
+      if (spread === 'wide' && ['Five', '5', 'Stop', 'Hello / Namaste', 'Please'].includes(item.name)) score += 0.18;
+    } else if (prof.shape === 'fist' && upCount === 0 && thumbS !== 'up') {
+      score += ['Sorry', 'Help', 'Zero', '0'].includes(item.name) ? 0.18 : 0.08;
+    }
+
+    const finalScore = Math.min(0.97, Math.max(0.55, 0.56 + score * 0.30));
+    return { item, conf: Math.round(finalScore * 1000) / 1000 };
+  });
+
+  scored.sort((a, b) => b.conf - a.conf);
+  const top = scored[0];
+  const candidates = scored.slice(0, 6).map((s) => ({
+    sign: s.item.name,
+    category: s.item.category,
+    confidence: s.conf,
+  }));
+
+  return {
+    sign: top.item.name,
+    category: top.item.category,
+    confidence: top.conf,
+    is_valid: true,
+    hand_detected: true,
+    inference_mode: 'VERCEL_CLOUD_ISL_154',
+    pose_summary: `${obsF.filter((f) => f !== 'down').length} Active Fingers`,
+    candidates,
+    all_probabilities: Object.fromEntries(candidates.map((c) => [c.sign, c.confidence])),
+    landmarks: pts.map((p) => [Math.round(p[0] * 10000) / 10000, Math.round(p[1] * 10000) / 10000]),
+  };
+}
+
+export function analyzeJpegBase64(imageB64, category, prevPts) {
+  const clean = imageB64.includes(',') ? imageB64.split(',', 2)[1] : imageB64;
+  const buf = Buffer.from(clean, 'base64');
+  const decoded = jpeg.decode(buf, { useTArray: true, formatAsRGBA: true });
+  const { width, height, data } = decoded;
+  if (!width || !height || !data) {
+    return matchFromLandmarks([], category, prevPts);
+  }
+
+  const gridW = 72;
+  const gridH = 72;
+  const mask = new Uint8Array(gridW * gridH);
+  let skinCount = 0;
+  let sumX = 0;
+  let sumY = 0;
+  let minX = gridW;
+  let maxX = 0;
+  let minY = gridH;
+  let maxY = 0;
+
+  for (let gy = 4; gy < gridH - 4; gy++) {
+    const sy = Math.floor((gy / gridH) * height);
+    for (let gx = 4; gx < gridW - 4; gx++) {
+      const sx = Math.floor((gx / gridW) * width);
+      const off = (sy * width + sx) * 4;
+      const r = data[off];
+      const g = data[off + 1];
+      const b = data[off + 2];
+
+      // YCbCr skin-tone chrominance segmentation
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+      const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+      const isSkin = y > 45 && cb >= 75 && cb <= 132 && cr >= 132 && cr <= 178 && r > g * 0.95 && r > b;
+      if (isSkin) {
+        mask[gy * gridW + gx] = 1;
+        skinCount++;
+        sumX += gx;
+        sumY += gy;
+        if (gx < minX) minX = gx;
+        if (gx > maxX) maxX = gx;
+        if (gy < minY) minY = gy;
+        if (gy > maxY) maxY = gy;
+      }
+    }
+  }
+
+  const coverage = skinCount / (gridW * gridH);
+  if (coverage < 0.025 || maxX <= minX + 4 || maxY <= minY + 4) {
+    return {
+      sign: 'NO_HAND_DETECTED',
+      confidence: 0,
+      is_valid: false,
+      hand_detected: false,
+      inference_mode: 'VERCEL_CLOUD_ISL_154',
+      candidates: [],
+      landmarks: [],
+      message: 'No hand detected in frame. Place your hand in clear lighting.',
+    };
+  }
+
+  // Count distinct upper finger columns across 5 horizontal slices of top half
+  const bw = Math.max(maxX - minX, 1);
+  const bh = Math.max(maxY - minY, 1);
+  const topBandY = minY + Math.floor(bh * 0.42);
+  const zoneActive = [0, 0, 0, 0, 0];
+  for (let z = 0; z < 5; z++) {
+    const zx0 = minX + Math.floor((z / 5) * bw);
+    const zx1 = minX + Math.floor(((z + 1) / 5) * bw);
+    let hits = 0;
+    let total = 0;
+    for (let gy = minY; gy <= topBandY; gy++) {
+      for (let gx = zx0; gx <= zx1; gx++) {
+        total++;
+        if (mask[gy * gridW + gx]) hits++;
+      }
+    }
+    zoneActive[z] = total > 0 && hits / total > 0.22 ? 1 : 0;
+  }
+
+  const nx0 = minX / gridW;
+  const nx1 = maxX / gridW;
+  const ny0 = minY / gridH;
+  const ny1 = maxY / gridH;
+  const cx = (nx0 + nx1) / 2;
+  const wy = ny1 - (ny1 - ny0) * 0.1;
+
+  const mkFinger = (mx, active) => {
+    const tipY = active ? ny0 + (ny1 - ny0) * 0.08 : ny0 + (ny1 - ny0) * 0.62;
+    const pipY = ny0 + (ny1 - ny0) * 0.48;
+    return [
+      [mx, ny0 + (ny1 - ny0) * 0.56],
+      [mx, pipY],
+      [mx, (pipY + tipY) / 2],
+      [mx, tipY],
+    ];
+  };
+
+  const thumb = zoneActive[0]
+    ? [[cx - bw / gridW * 0.35, wy - 0.05], [cx - bw / gridW * 0.45, wy - 0.14], [cx - bw / gridW * 0.5, wy - 0.2], [nx0, ny0 + (ny1 - ny0) * 0.35]]
+    : [[cx - bw / gridW * 0.2, wy - 0.05], [cx - bw / gridW * 0.15, wy - 0.1], [cx, wy - 0.14], [cx + 0.02, wy - 0.16]];
+
+  const pts = [
+    [cx, wy],
+    ...thumb,
+    ...mkFinger(nx0 + (nx1 - nx0) * 0.28, zoneActive[1]),
+    ...mkFinger(nx0 + (nx1 - nx0) * 0.45, zoneActive[2]),
+    ...mkFinger(nx0 + (nx1 - nx0) * 0.62, zoneActive[3]),
+    ...mkFinger(nx0 + (nx1 - nx0) * 0.80, zoneActive[4]),
+  ];
+
+  return matchFromLandmarks(pts, category, prevPts);
+}

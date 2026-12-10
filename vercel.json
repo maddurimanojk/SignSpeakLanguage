@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "cd web && npm install",
+  "installCommand": "npm install && cd web && npm install",
   "buildCommand": "cd web && npm run build",
   "outputDirectory": "web/dist",
   "headers": [
@@ -25,7 +25,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

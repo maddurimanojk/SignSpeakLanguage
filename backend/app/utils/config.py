@@ -9,7 +9,7 @@ class Settings:
     ENV: str = os.getenv("ENV", "development")
     PUBLIC_ONLINE_URL: str = os.getenv(
         "PUBLIC_ONLINE_URL",
-        "https://briefs-magnetic-specify-shorts.trycloudflare.com",
+        "https://odds-assist-equilibrium-nano.trycloudflare.com",
     )
     ALLOWED_ORIGINS: list = [
         o.strip()

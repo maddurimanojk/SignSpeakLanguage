@@ -2,7 +2,7 @@ import { BackendHealthResponse, PredictionResponse } from '../types';
 
 export const LOCALHOST_BACKEND_URL = 'http://127.0.0.1:8000';
 export let ONLINE_BACKEND_URL =
-  import.meta.env.VITE_ONLINE_API_URL || 'https://briefs-magnetic-specify-shorts.trycloudflare.com';
+  import.meta.env.VITE_ONLINE_API_URL || 'https://odds-assist-equilibrium-nano.trycloudflare.com';
 
 const DEAD_LEGACY_HOSTS = ['signspeak-ai-api.onrender.com'];
 

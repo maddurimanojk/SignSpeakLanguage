@@ -10,7 +10,9 @@ function resolveOnlineBackendUrl(): string {
     typeof window !== 'undefined' &&
     window.location?.origin &&
     window.location.protocol.startsWith('http') &&
-    !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.origin)
+    !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.origin) &&
+    !window.location.hostname.endsWith('.vercel.app') &&
+    !window.location.hostname.endsWith('.github.io')
   ) {
     return window.location.origin.replace(/\/+$/, '');
   }

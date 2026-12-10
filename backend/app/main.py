@@ -68,18 +68,28 @@ def root(request: Request):
     }
 
 
-APK_DOWNLOAD_FILE = Path(__file__).resolve().parents[1] / "downloads" / "SignSpeak-AI.apk"
+DOWNLOADS_DIR = Path(__file__).resolve().parents[1] / "downloads"
+
+
+def _serve_apk_file(filename: str):
+    apk_path = DOWNLOADS_DIR / filename
+    if apk_path.exists():
+        return FileResponse(
+            str(apk_path),
+            media_type="application/vnd.android.package-archive",
+            filename=filename,
+        )
+    raise HTTPException(status_code=404, detail="APK not built yet")
 
 
 @app.get("/download/SignSpeak-AI.apk", include_in_schema=False)
 def download_android_apk():
-    if APK_DOWNLOAD_FILE.exists():
-        return FileResponse(
-            str(APK_DOWNLOAD_FILE),
-            media_type="application/vnd.android.package-archive",
-            filename="SignSpeak-AI.apk",
-        )
-    raise HTTPException(status_code=404, detail="APK not built yet")
+    return _serve_apk_file("SignSpeak-AI.apk")
+
+
+@app.get("/download/SignSpeak-Expo.apk", include_in_schema=False)
+def download_expo_apk():
+    return _serve_apk_file("SignSpeak-Expo.apk")
 
 
 @app.get("/{full_path:path}", include_in_schema=False)

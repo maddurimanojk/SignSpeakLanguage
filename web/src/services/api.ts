@@ -1,7 +1,7 @@
 import { BackendHealthResponse, PredictionResponse } from '../types';
 
 export const LOCALHOST_BACKEND_URL = 'http://127.0.0.1:8000';
-const ACTIVE_TUNNEL_URL = 'https://enough-faqs-movement-par.trycloudflare.com';
+const ACTIVE_TUNNEL_URL = 'https://sign-speak-language.vercel.app/api';
 const LIVE_DISCOVERY_URL =
   'https://raw.githubusercontent.com/maddurimanojk/SignSpeakLanguage/main/web/public/live-backend.json';
 

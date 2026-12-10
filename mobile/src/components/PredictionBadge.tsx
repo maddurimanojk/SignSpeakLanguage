@@ -16,6 +16,10 @@ export const PredictionBadge: React.FC<Props> = ({ prediction }) => {
   let badgeLabel = '154-SIGN AI CAMERA';
   if (mode === 'DEMO_MOCK') {
     badgeLabel = 'DEMO MODE';
+  } else if (mode === 'ON_DEVICE_VISION_154') {
+    badgeLabel = 'ON-DEVICE 154 AI';
+  } else if (mode === 'VERCEL_CLOUD_ISL_154') {
+    badgeLabel = 'CLOUD 154 AI';
   } else if (mode === 'OFFLINE') {
     badgeLabel = 'OFFLINE';
   } else if (mode === 'REAL_MODEL_10') {

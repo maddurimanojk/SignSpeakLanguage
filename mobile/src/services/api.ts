@@ -1,4 +1,5 @@
 import { PredictionResponse } from '../types';
+import { analyzeCameraFrameOnDevice } from './onDeviceVision';
 import {
   DEFAULT_ONLINE_URL,
   LAN_BACKEND_URL,
@@ -181,40 +182,34 @@ export const predictIsl154Image = async (
   prevLandmarks?: [number, number][] | null
 ): Promise<PredictionResponse> => {
   const targetUrl = (baseUrl || cachedOnlineUrl || DEFAULT_ONLINE_URL).trim().replace(/\/+$/, '');
-  try {
-    const controller = new AbortController();
-    const id = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(`${targetUrl}/predict/isl154/image`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        image: imageBase64,
-        category: category && category !== 'All' ? category : undefined,
-        prev_landmarks: prevLandmarks || undefined,
-        timestamp: new Date().toISOString(),
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(id);
-    if (res.ok) {
-      const data = await res.json();
-      return {
-        ...data,
-        timestamp: data.timestamp || new Date().toISOString(),
-      };
+  if (cachedHasInternet) {
+    try {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), 3500);
+      const res = await fetch(`${targetUrl}/predict/isl154/image`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          image: imageBase64,
+          category: category && category !== 'All' ? category : undefined,
+          prev_landmarks: prevLandmarks || undefined,
+          timestamp: new Date().toISOString(),
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(id);
+      if (res.ok) {
+        const data = await res.json();
+        return {
+          ...data,
+          timestamp: data.timestamp || new Date().toISOString(),
+        };
+      }
+    } catch {
+      // Fall through seamlessly to built-in on-device mobile vision engine
     }
-    throw new Error(`HTTP ${res.status}`);
-  } catch {
-    return {
-      sign: 'NO_HAND_DETECTED',
-      confidence: 0,
-      timestamp: new Date().toISOString(),
-      is_valid: false,
-      hand_detected: false,
-      inference_mode: 'OFFLINE',
-      message: 'Turn on internet and tap Net badge to connect live 154-sign recognition.',
-    };
   }
+  return analyzeCameraFrameOnDevice(imageBase64, category, prevLandmarks);
 };
 
 const SIGNS_LIST = [

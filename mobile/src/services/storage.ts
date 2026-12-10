@@ -8,17 +8,18 @@ const STORAGE_KEYS = {
 };
 
 export const DEFAULT_ONLINE_URL = (
-  process.env.EXPO_PUBLIC_API_URL || 'https://enough-faqs-movement-par.trycloudflare.com'
+  process.env.EXPO_PUBLIC_API_URL || 'https://sign-speak-language.vercel.app/api'
 )
   .trim()
   .replace(/\/+$/, '');
 
-export const LAN_BACKEND_URL = 'http://192.168.1.19:8000';
+export const LAN_BACKEND_URL = 'https://sign-speak-language.vercel.app/api';
 
 const DEAD_BACKEND_PATTERNS = [
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
   /signspeak-ai-api\.onrender\.com/i,
-  /dream-portal-profiles-microwave\.trycloudflare\.com/i,
+  /\.trycloudflare\.com$/i,
+  /^http:\/\/192\.168\./i,
 ];
 
 export const sanitizeMobileBackendUrl = (url?: string): string => {

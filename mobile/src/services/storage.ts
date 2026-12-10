@@ -37,7 +37,7 @@ export const defaultSettings: AppSettings = {
   backendUrl: DEFAULT_ONLINE_URL,
   isDemoMode: false,
   themeMode: 'dark',
-  cameraType: 'back',
+  cameraType: 'front',
 };
 
 // --- TRANSLATION HISTORY STORAGE ---

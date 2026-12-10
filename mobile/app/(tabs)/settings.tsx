@@ -23,7 +23,7 @@ export default function SettingsScreen() {
     backendUrl: DEFAULT_ONLINE_URL,
     isDemoMode: false,
     themeMode: 'dark',
-    cameraType: 'back',
+    cameraType: 'front',
   });
 
   const [connectionStatus, setConnectionStatus] = useState<'checking' | 'connected' | 'failed'>('checking');
@@ -65,6 +65,11 @@ export default function SettingsScreen() {
 
   const handleUpdateSpeed = async (val: number) => {
     const updated = await saveAppSettings({ speechSpeed: val });
+    setSettings(updated);
+  };
+
+  const handleUpdateCamera = async (cam: 'front' | 'back') => {
+    const updated = await saveAppSettings({ cameraType: cam });
     setSettings(updated);
   };
 
@@ -187,6 +192,21 @@ export default function SettingsScreen() {
               onValueChange={handleToggleDemo}
               trackColor={{ false: colors.surfaceBorder, true: colors.primary }}
             />
+          </View>
+
+          <Text style={styles.label}>Default Translation Camera:</Text>
+          <View style={styles.chipSelector}>
+            {(['front', 'back'] as const).map((cam) => (
+              <TouchableOpacity
+                key={cam}
+                style={[styles.chip, settings.cameraType === cam && styles.activeChip]}
+                onPress={() => handleUpdateCamera(cam)}
+              >
+                <Text style={[styles.chipText, settings.cameraType === cam && styles.activeChipText]}>
+                  {cam === 'front' ? 'Front Camera (Selfie)' : 'Back Camera'}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
           <Text style={styles.label}>Confidence Threshold: {Math.round(settings.confidenceThreshold * 100)}%</Text>

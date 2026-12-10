@@ -12,7 +12,7 @@ import { generateHandLandmarkPoints, landmarksToFlatArray } from '../../src/serv
 import { predictLandmarkFrame, checkBackendHealth } from '../../src/services/api';
 import { TemporalDebouncer, SentenceBuilder } from '../../src/services/temporal';
 import { speakSentence, stopSpeech } from '../../src/services/tts';
-import { DEFAULT_ONLINE_URL, getAppSettings, saveTranslationItem } from '../../src/services/storage';
+import { DEFAULT_ONLINE_URL, getAppSettings, saveAppSettings, saveTranslationItem } from '../../src/services/storage';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CAMERA_HEIGHT = SCREEN_WIDTH * 1.1;
@@ -22,6 +22,7 @@ export default function TranslateScreen() {
   const [isTranslating, setIsTranslating] = useState<boolean>(true);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [isBackendConnected, setIsBackendConnected] = useState<boolean>(true);
+  const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('front');
   
   const [landmarkPoints, setLandmarkPoints] = useState<LandmarkPoint[]>([]);
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
@@ -38,6 +39,7 @@ export default function TranslateScreen() {
     async function initSettings() {
       const settings = await getAppSettings();
       backendUrlRef.current = settings.backendUrl;
+      setCameraFacing(settings.cameraType || 'front');
       debouncerRef.current.setConfidenceThreshold(settings.confidenceThreshold);
       const health = await checkBackendHealth(settings.backendUrl);
       if (health.activeUrl) {
@@ -95,6 +97,12 @@ export default function TranslateScreen() {
 
   const handleToggleTranslate = () => {
     setIsTranslating(!isTranslating);
+  };
+
+  const handleFlipCamera = async () => {
+    const nextFacing: 'front' | 'back' = cameraFacing === 'front' ? 'back' : 'front';
+    setCameraFacing(nextFacing);
+    await saveAppSettings({ cameraType: nextFacing });
   };
 
   const handleSpeak = async () => {
@@ -171,7 +179,7 @@ export default function TranslateScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Live Camera View viewport with SVG Skeleton Overlay */}
         <View style={styles.cameraWrapper}>
-          <CameraView style={StyleSheet.absoluteFill} facing="back">
+          <CameraView style={StyleSheet.absoluteFill} facing={cameraFacing}>
             {/* Live 21 Joint Hand Skeleton Overlay */}
             <HandLandmarkOverlay
               points={landmarkPoints}
@@ -183,8 +191,21 @@ export default function TranslateScreen() {
             <View style={styles.cameraHeaderOverlay}>
               <View style={styles.liveIndicator}>
                 <View style={[styles.redDot, isTranslating && styles.pulsingDot]} />
-                <Text style={styles.liveText}>{isTranslating ? 'LIVE' : 'PAUSED'}</Text>
+                <Text style={styles.liveText}>
+                  {isTranslating ? 'LIVE' : 'PAUSED'} · {cameraFacing === 'front' ? 'FRONT CAM' : 'BACK CAM'}
+                </Text>
               </View>
+
+              <TouchableOpacity
+                style={styles.flipCameraBtn}
+                onPress={handleFlipCamera}
+                accessibilityLabel="Switch Front or Back Camera"
+              >
+                <RefreshCw size={14} color="#FFFFFF" />
+                <Text style={styles.flipCameraText}>
+                  {cameraFacing === 'front' ? 'Switch to Back' : 'Switch to Front'}
+                </Text>
+              </TouchableOpacity>
             </View>
           </CameraView>
         </View>
@@ -293,6 +314,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   liveText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  flipCameraBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(59, 130, 246, 0.85)',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: borderRadius.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  flipCameraText: {
     fontSize: 11,
     fontWeight: '700',
     color: '#FFFFFF',

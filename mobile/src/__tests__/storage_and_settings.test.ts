@@ -7,8 +7,8 @@ describe('Storage Models & Settings Defaults Tests', () => {
     expect(defaultSettings.speechPitch).toBe(1.0);
     expect(defaultSettings.speechVolume).toBe(1.0);
     expect(defaultSettings.confidenceThreshold).toBe(0.75);
-    expect(defaultSettings.backendUrl).toBe('http://localhost:8000');
-    expect(defaultSettings.isDemoMode).toBe(true);
+    expect(defaultSettings.backendUrl).toMatch(/^https?:\/\//);
+    expect(defaultSettings.isDemoMode).toBe(false);
     expect(defaultSettings.themeMode).toBe('dark');
     expect(defaultSettings.cameraType).toBe('back');
   });

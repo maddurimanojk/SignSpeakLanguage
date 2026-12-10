@@ -12,11 +12,34 @@ const LIVE_DISCOVERY_URL =
 
 let cachedOnlineUrl = DEFAULT_ONLINE_URL;
 let cachedIsConnected = false;
+let cachedHasInternet = true;
 
 export const getActiveBackendState = () => ({
   url: cachedOnlineUrl,
   isConnected: cachedIsConnected,
+  hasInternet: cachedHasInternet,
 });
+
+export const checkInternetAccess = async (timeoutMs = 2000): Promise<boolean> => {
+  const probeUrls = [
+    'https://clients3.google.com/generate_204',
+    'https://1.1.1.1/cdn-cgi/trace',
+  ];
+  for (const url of probeUrls) {
+    try {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      const res = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: controller.signal });
+      clearTimeout(id);
+      if (res.status >= 200 && res.status < 500) {
+        return true;
+      }
+    } catch {
+      // Try next probe
+    }
+  }
+  return false;
+};
 
 const probeHealthEndpoint = async (
   url: string,
@@ -41,7 +64,7 @@ const probeHealthEndpoint = async (
 
 export const checkBackendHealth = async (
   baseUrl?: string
-): Promise<{ isAvailable: boolean; info?: any; activeUrl?: string }> => {
+): Promise<{ isAvailable: boolean; hasInternet: boolean; info?: any; activeUrl?: string }> => {
   const stored = await getAppSettings();
   const primary = sanitizeMobileBackendUrl(baseUrl || stored.backendUrl);
 
@@ -54,7 +77,8 @@ export const checkBackendHealth = async (
   if (direct.ok) {
     cachedOnlineUrl = direct.url;
     cachedIsConnected = true;
-    return { isAvailable: true, info: direct.info, activeUrl: direct.url };
+    cachedHasInternet = true;
+    return { isAvailable: true, hasInternet: true, info: direct.info, activeUrl: direct.url };
   }
 
   // Probe remaining online/LAN candidates
@@ -64,8 +88,9 @@ export const checkBackendHealth = async (
     if (res.ok) {
       cachedOnlineUrl = res.url;
       cachedIsConnected = true;
+      cachedHasInternet = true;
       await saveAppSettings({ backendUrl: res.url, isDemoMode: false });
-      return { isAvailable: true, info: res.info, activeUrl: res.url };
+      return { isAvailable: true, hasInternet: true, info: res.info, activeUrl: res.url };
     }
   }
 
@@ -79,6 +104,7 @@ export const checkBackendHealth = async (
     });
     clearTimeout(id);
     if (res.ok) {
+      cachedHasInternet = true;
       const payload = await res.json();
       const discovered = (payload?.backendUrl || '').trim().replace(/\/+$/, '');
       if (discovered && discovered.startsWith('https://')) {
@@ -87,16 +113,18 @@ export const checkBackendHealth = async (
           cachedOnlineUrl = probe.url;
           cachedIsConnected = true;
           await saveAppSettings({ backendUrl: probe.url, isDemoMode: false });
-          return { isAvailable: true, info: probe.info, activeUrl: probe.url };
+          return { isAvailable: true, hasInternet: true, info: probe.info, activeUrl: probe.url };
         }
       }
     }
   } catch {
-    // Offline fallback cleanly handled below
+    // Check general internet connectivity accurately when backend is offline
   }
 
+  const netUp = await checkInternetAccess();
+  cachedHasInternet = netUp;
   cachedIsConnected = false;
-  return { isAvailable: false, activeUrl: primary };
+  return { isAvailable: false, hasInternet: netUp, activeUrl: primary };
 };
 
 export const predictLandmarkFrame = async (

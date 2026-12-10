@@ -14,12 +14,14 @@ export default function HomeScreen() {
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuth();
   const [isConnected, setIsConnected] = useState<boolean>(true);
+  const [hasInternet, setHasInternet] = useState<boolean>(true);
   const [inferenceMode, setInferenceMode] = useState<string>('ONLINE_CLOUD');
 
   const syncOnline = async () => {
     const settings = await getAppSettings();
     const res = await checkBackendHealth(settings.backendUrl);
     setIsConnected(res.isAvailable);
+    setHasInternet(res.hasInternet);
     if (res.isAvailable && res.info) {
       setInferenceMode(res.info.inference_mode);
     }
@@ -27,11 +29,13 @@ export default function HomeScreen() {
 
   useEffect(() => {
     syncOnline();
+    const timer = setInterval(syncOnline, 10000);
+    return () => clearInterval(timer);
   }, []);
 
   return (
     <View style={styles.container}>
-      <HeaderBar title="SignSpeak AI" isBackendConnected={isConnected} />
+      <HeaderBar title="SignSpeak AI" />
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Hero Card */}
@@ -66,9 +70,9 @@ export default function HomeScreen() {
               onPress={syncOnline}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
             >
-              <Wifi size={14} color={isConnected ? colors.accent : colors.warning} />
-              <Text style={{ color: isConnected ? colors.accent : colors.warning, fontSize: 12, fontWeight: '700' }}>
-                {isConnected ? 'Online Active' : 'Retry Online'}
+              <Wifi size={14} color={!hasInternet ? colors.danger : isConnected ? colors.accent : colors.warning} />
+              <Text style={{ color: !hasInternet ? colors.danger : isConnected ? colors.accent : colors.warning, fontSize: 12, fontWeight: '700' }}>
+                {!hasInternet ? 'Net OFF · Offline' : isConnected ? 'Net ON · Online' : 'Net ON · Retry'}
               </Text>
             </TouchableOpacity>
           </View>

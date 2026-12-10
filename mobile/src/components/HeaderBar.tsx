@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, LogIn, LogOut, Wifi, WifiOff } from 'lucide-react-native';
+import { ArrowLeft, Wifi, WifiOff } from 'lucide-react-native';
 import { colors, spacing, borderRadius } from '../theme';
-import { useAuth } from '../context/AuthContext';
 import { checkBackendHealth, getActiveBackendState } from '../services/api';
 
 interface Props {
@@ -14,10 +13,11 @@ interface Props {
 
 export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendConnected }) => {
   const router = useRouter();
-  const { user, isAuthenticated, logout } = useAuth();
+  const initialState = getActiveBackendState();
   const [liveConnected, setLiveConnected] = useState<boolean>(
-    isBackendConnected ?? getActiveBackendState().isConnected
+    isBackendConnected ?? initialState.isConnected
   );
+  const [hasInternet, setHasInternet] = useState<boolean>(initialState.hasInternet);
   const [checking, setChecking] = useState<boolean>(false);
 
   const syncOnlineState = async () => {
@@ -25,6 +25,7 @@ export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendC
     try {
       const res = await checkBackendHealth();
       setLiveConnected(res.isAvailable);
+      setHasInternet(res.hasInternet);
     } finally {
       setChecking(false);
     }
@@ -33,21 +34,44 @@ export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendC
   useEffect(() => {
     if (typeof isBackendConnected === 'boolean') {
       setLiveConnected(isBackendConnected);
-    } else {
-      syncOnlineState();
     }
+    syncOnlineState();
+
+    const intervalId = setInterval(() => {
+      syncOnlineState();
+    }, 10000);
+
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        syncOnlineState();
+      }
+    });
+
+    return () => {
+      clearInterval(intervalId);
+      sub.remove();
+    };
   }, [isBackendConnected]);
 
-  const handleAuthAction = async () => {
-    if (isAuthenticated) {
-      await logout();
-      router.replace('/auth');
-    } else {
-      router.push('/auth');
-    }
-  };
+  const badgeStyle = !hasInternet
+    ? styles.offlineNoNetBadge
+    : liveConnected
+    ? styles.connectedBadge
+    : styles.disconnectedBadge;
 
-  const firstName = user?.fullName ? user.fullName.split(' ')[0] : '';
+  const badgeColor = !hasInternet
+    ? '#FCA5A5'
+    : liveConnected
+    ? colors.accent
+    : colors.warning;
+
+  const badgeLabel = checking
+    ? 'Checking...'
+    : !hasInternet
+    ? 'Net OFF · Offline'
+    : liveConnected
+    ? 'Net ON · Online'
+    : 'Net ON · Reconnect';
 
   return (
     <View style={styles.container}>
@@ -61,52 +85,23 @@ export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendC
             <ArrowLeft size={20} color={colors.textPrimary} />
           </TouchableOpacity>
         )}
-        <Text style={styles.titleText} numberOfLines={1}>{title}</Text>
+        <Text style={styles.titleText} numberOfLines={1}>
+          {title}
+        </Text>
       </View>
 
-      <View style={styles.rightRow}>
-        <TouchableOpacity
-          style={[styles.authBtn, isAuthenticated ? styles.logoutBtn : styles.loginBtn]}
-          onPress={handleAuthAction}
-          accessibilityLabel={isAuthenticated ? 'Logout' : 'Login or Register'}
-        >
-          {isAuthenticated ? (
-            <>
-              <Text style={styles.logoutText} numberOfLines={1}>
-                {firstName} · Logout
-              </Text>
-              <LogOut size={12} color="#FCA5A5" />
-            </>
-          ) : (
-            <>
-              <LogIn size={12} color={colors.secondary} />
-              <Text style={styles.loginText}>Login</Text>
-            </>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.statusBadge, liveConnected ? styles.connectedBadge : styles.disconnectedBadge]}
-          onPress={syncOnlineState}
-          accessibilityLabel="Check Online Connection"
-        >
-          {liveConnected ? (
-            <>
-              <Wifi size={12} color={colors.accent} />
-              <Text style={[styles.statusText, { color: colors.accent }]}>
-                {checking ? 'Syncing' : 'Online'}
-              </Text>
-            </>
-          ) : (
-            <>
-              <WifiOff size={12} color={colors.warning} />
-              <Text style={[styles.statusText, { color: colors.warning }]}>
-                {checking ? 'Connecting' : 'Connect Online'}
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </View>
+      <TouchableOpacity
+        style={[styles.statusBadge, badgeStyle]}
+        onPress={syncOnlineState}
+        accessibilityLabel="Check Internet and Online Connection"
+      >
+        {hasInternet && liveConnected ? (
+          <Wifi size={12} color={badgeColor} />
+        ) : (
+          <WifiOff size={12} color={badgeColor} />
+        )}
+        <Text style={[styles.statusText, { color: badgeColor }]}>{badgeLabel}</Text>
+      </TouchableOpacity>
     </View>
   );
 };
@@ -128,11 +123,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     flexShrink: 1,
   },
-  rightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   backBtn: {
     padding: spacing.xs,
   },
@@ -141,50 +131,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.textPrimary,
   },
-  authBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: borderRadius.sm,
-    borderWidth: 1,
-  },
-  loginBtn: {
-    backgroundColor: 'rgba(6, 182, 212, 0.14)',
-    borderColor: 'rgba(6, 182, 212, 0.4)',
-  },
-  logoutBtn: {
-    backgroundColor: 'rgba(239, 68, 68, 0.14)',
-    borderColor: 'rgba(239, 68, 68, 0.35)',
-    maxWidth: 120,
-  },
-  loginText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.secondary,
-  },
-  logoutText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#FCA5A5',
-  },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: borderRadius.sm,
   },
   connectedBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
   },
   disconnectedBadge: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+  },
+  offlineNoNetBadge: {
+    backgroundColor: 'rgba(239, 68, 68, 0.18)',
   },
   statusText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
   },
 });

@@ -1,29 +1,32 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Camera, BookOpen, Clock, BarChart3, Info, Sparkles, CheckCircle2 } from 'lucide-react-native';
+import { Camera, BookOpen, Clock, BarChart3, Info, Sparkles, CheckCircle2, LogIn, LogOut, UserCheck, Wifi } from 'lucide-react-native';
 import { HeaderBar } from '../../src/components/HeaderBar';
 import { Card } from '../../src/components/Card';
 import { Button } from '../../src/components/Button';
 import { colors, spacing, borderRadius } from '../../src/theme';
 import { checkBackendHealth } from '../../src/services/api';
 import { getAppSettings } from '../../src/services/storage';
+import { useAuth } from '../../src/context/AuthContext';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { user, isAuthenticated, logout } = useAuth();
   const [isConnected, setIsConnected] = useState<boolean>(true);
-  const [inferenceMode, setInferenceMode] = useState<string>('DEMO_MOCK');
+  const [inferenceMode, setInferenceMode] = useState<string>('ONLINE_CLOUD');
+
+  const syncOnline = async () => {
+    const settings = await getAppSettings();
+    const res = await checkBackendHealth(settings.backendUrl);
+    setIsConnected(res.isAvailable);
+    if (res.isAvailable && res.info) {
+      setInferenceMode(res.info.inference_mode);
+    }
+  };
 
   useEffect(() => {
-    async function loadHealth() {
-      const settings = await getAppSettings();
-      const res = await checkBackendHealth(settings.backendUrl);
-      setIsConnected(res.isAvailable);
-      if (res.isAvailable && res.info) {
-        setInferenceMode(res.info.inference_mode);
-      }
-    }
-    loadHealth();
+    syncOnline();
   }, []);
 
   return (
@@ -48,6 +51,56 @@ export default function HomeScreen() {
             icon={<Camera size={20} color="#FFFFFF" />}
             style={styles.heroButton}
           />
+        </Card>
+
+        {/* Account & Online Mode Bar */}
+        <Card style={{ marginTop: spacing.md, gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <UserCheck size={18} color={colors.secondary} />
+              <Text style={{ color: colors.textPrimary, fontWeight: '700', fontSize: 14 }}>
+                {isAuthenticated && user ? `Signed in: ${user.fullName}` : 'Account: Not Logged In'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={syncOnline}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+            >
+              <Wifi size={14} color={isConnected ? colors.accent : colors.warning} />
+              <Text style={{ color: isConnected ? colors.accent : colors.warning, fontSize: 12, fontWeight: '700' }}>
+                {isConnected ? 'Online Active' : 'Retry Online'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {isAuthenticated ? (
+            <Button
+              title="Logout"
+              variant="danger"
+              icon={<LogOut size={16} color="#FFFFFF" />}
+              onPress={async () => {
+                await logout();
+                router.replace('/auth');
+              }}
+            />
+          ) : (
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <Button
+                title="Login"
+                variant="primary"
+                icon={<LogIn size={16} color="#FFFFFF" />}
+                onPress={() => router.push('/auth?mode=login')}
+                style={{ flex: 1 }}
+              />
+              <Button
+                title="Register"
+                variant="accent"
+                icon={<Sparkles size={16} color="#FFFFFF" />}
+                onPress={() => router.push('/auth?mode=register')}
+                style={{ flex: 1 }}
+              />
+            </View>
+          )}
         </Card>
 
         {/* Quick Actions Grid */}
@@ -135,7 +188,7 @@ export default function HomeScreen() {
 
           <View style={styles.scopeNotice}>
             <Text style={styles.scopeNoticeText}>
-              Notice: Prototype supports 27 initial core ISL vocabulary signs.
+              Supports all 154 real-life ISL word, number & emergency signs (no alphabetics).
             </Text>
           </View>
         </Card>

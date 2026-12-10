@@ -9,7 +9,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useRouter } from 'expo-router';
 import { LogIn, LogOut, UserPlus, UserCheck } from 'lucide-react-native';
 import { AppSettings } from '../../src/types';
-import { getAppSettings, saveAppSettings, resetAppSettings } from '../../src/services/storage';
+import { DEFAULT_ONLINE_URL, getAppSettings, saveAppSettings, resetAppSettings } from '../../src/services/storage';
 import { checkBackendHealth } from '../../src/services/api';
 
 export default function SettingsScreen() {
@@ -20,8 +20,8 @@ export default function SettingsScreen() {
     speechPitch: 1.0,
     speechVolume: 1.0,
     confidenceThreshold: 0.75,
-    backendUrl: 'http://localhost:8000',
-    isDemoMode: true,
+    backendUrl: DEFAULT_ONLINE_URL,
+    isDemoMode: false,
     themeMode: 'dark',
     cameraType: 'back',
   });
@@ -41,6 +41,9 @@ export default function SettingsScreen() {
   const testConnection = async (url: string) => {
     setConnectionStatus('checking');
     const res = await checkBackendHealth(url);
+    if (res.isAvailable && res.activeUrl && res.activeUrl !== url) {
+      setSettings((prev) => ({ ...prev, backendUrl: res.activeUrl as string, isDemoMode: false }));
+    }
     setConnectionStatus(res.isAvailable ? 'connected' : 'failed');
   };
 

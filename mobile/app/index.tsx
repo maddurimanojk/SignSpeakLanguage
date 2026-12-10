@@ -2,12 +2,12 @@ import React, { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View, Animated, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../src/context/AuthContext';
-import { Sparkles, ArrowRight, Video } from 'lucide-react-native';
+import { Sparkles, ArrowRight, LogIn, UserPlus } from 'lucide-react-native';
 import { colors, spacing, borderRadius } from '../src/theme';
 
 export default function SplashScreen() {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
 
   const handleStart = () => {
     router.replace(isAuthenticated ? '/(tabs)' : '/auth');
@@ -19,7 +19,7 @@ export default function SplashScreen() {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 1000,
+        duration: 700,
         useNativeDriver: true,
       }),
       Animated.spring(scaleAnim, {
@@ -29,6 +29,14 @@ export default function SplashScreen() {
       }),
     ]).start();
   }, []);
+
+  useEffect(() => {
+    if (isLoading) return;
+    const timer = setTimeout(() => {
+      router.replace(isAuthenticated ? '/(tabs)' : '/auth');
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [isLoading, isAuthenticated]);
 
   return (
     <View style={styles.container}>
@@ -61,14 +69,35 @@ export default function SplashScreen() {
       </Animated.View>
 
       <Animated.View style={[styles.bottomContainer, { opacity: fadeAnim }]}>
-        <TouchableOpacity
-          style={styles.getStartedBtn}
-          onPress={handleStart}
-          accessibilityLabel="Launch Dashboard"
-        >
-          <Text style={styles.getStartedText}>Launch Dashboard</Text>
-          <ArrowRight size={20} color="#FFFFFF" />
-        </TouchableOpacity>
+        {isAuthenticated ? (
+          <TouchableOpacity
+            style={styles.getStartedBtn}
+            onPress={handleStart}
+            accessibilityLabel="Launch Dashboard"
+          >
+            <Text style={styles.getStartedText}>Open SignSpeak AI</Text>
+            <ArrowRight size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        ) : (
+          <View style={{ gap: spacing.sm }}>
+            <TouchableOpacity
+              style={styles.getStartedBtn}
+              onPress={() => router.replace('/auth?mode=login')}
+              accessibilityLabel="Login"
+            >
+              <LogIn size={20} color="#FFFFFF" />
+              <Text style={styles.getStartedText}>Login</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.getStartedBtn, { backgroundColor: colors.accent }]}
+              onPress={() => router.replace('/auth?mode=register')}
+              accessibilityLabel="Register"
+            >
+              <UserPlus size={20} color="#FFFFFF" />
+              <Text style={styles.getStartedText}>Create Account (Register)</Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </Animated.View>
     </View>
   );

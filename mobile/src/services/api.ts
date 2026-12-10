@@ -1,19 +1,102 @@
 import { PredictionResponse } from '../types';
+import {
+  DEFAULT_ONLINE_URL,
+  LAN_BACKEND_URL,
+  getAppSettings,
+  sanitizeMobileBackendUrl,
+  saveAppSettings,
+} from './storage';
 
-export const checkBackendHealth = async (baseUrl: string): Promise<{ isAvailable: boolean; info?: any }> => {
+const LIVE_DISCOVERY_URL =
+  'https://raw.githubusercontent.com/maddurimanojk/SignSpeakLanguage/main/web/public/live-backend.json';
+
+let cachedOnlineUrl = DEFAULT_ONLINE_URL;
+let cachedIsConnected = false;
+
+export const getActiveBackendState = () => ({
+  url: cachedOnlineUrl,
+  isConnected: cachedIsConnected,
+});
+
+const probeHealthEndpoint = async (
+  url: string,
+  timeoutMs = 3500
+): Promise<{ ok: boolean; url: string; info?: any }> => {
+  const clean = url.trim().replace(/\/+$/, '');
+  if (!clean) return { ok: false, url: clean };
   try {
     const controller = new AbortController();
-    const id = setTimeout(() => controller.abort(), 3000);
-    const res = await fetch(`${baseUrl}/health`, { signal: controller.signal });
+    const id = setTimeout(() => controller.abort(), timeoutMs);
+    const res = await fetch(`${clean}/health`, { signal: controller.signal });
     clearTimeout(id);
     if (res.ok) {
       const data = await res.json();
-      return { isAvailable: true, info: data };
+      return { ok: true, url: clean, info: data };
     }
-    return { isAvailable: false };
-  } catch (e) {
-    return { isAvailable: false };
+    return { ok: false, url: clean };
+  } catch {
+    return { ok: false, url: clean };
   }
+};
+
+export const checkBackendHealth = async (
+  baseUrl?: string
+): Promise<{ isAvailable: boolean; info?: any; activeUrl?: string }> => {
+  const stored = await getAppSettings();
+  const primary = sanitizeMobileBackendUrl(baseUrl || stored.backendUrl);
+
+  const candidates = Array.from(
+    new Set([primary, DEFAULT_ONLINE_URL, LAN_BACKEND_URL])
+  );
+
+  // Try preferred URL first
+  const direct = await probeHealthEndpoint(primary, 3500);
+  if (direct.ok) {
+    cachedOnlineUrl = direct.url;
+    cachedIsConnected = true;
+    return { isAvailable: true, info: direct.info, activeUrl: direct.url };
+  }
+
+  // Probe remaining online/LAN candidates
+  for (const cand of candidates.slice(1)) {
+    const timeout = cand.startsWith('http://192.168.') ? 1800 : 3500;
+    const res = await probeHealthEndpoint(cand, timeout);
+    if (res.ok) {
+      cachedOnlineUrl = res.url;
+      cachedIsConnected = true;
+      await saveAppSettings({ backendUrl: res.url, isDemoMode: false });
+      return { isAvailable: true, info: res.info, activeUrl: res.url };
+    }
+  }
+
+  // Auto-discover latest live tunnel from GitHub raw config if tunnel rotated
+  try {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(`${LIVE_DISCOVERY_URL}?t=${Date.now()}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    clearTimeout(id);
+    if (res.ok) {
+      const payload = await res.json();
+      const discovered = (payload?.backendUrl || '').trim().replace(/\/+$/, '');
+      if (discovered && discovered.startsWith('https://')) {
+        const probe = await probeHealthEndpoint(discovered, 4000);
+        if (probe.ok) {
+          cachedOnlineUrl = probe.url;
+          cachedIsConnected = true;
+          await saveAppSettings({ backendUrl: probe.url, isDemoMode: false });
+          return { isAvailable: true, info: probe.info, activeUrl: probe.url };
+        }
+      }
+    }
+  } catch {
+    // Offline fallback cleanly handled below
+  }
+
+  cachedIsConnected = false;
+  return { isAvailable: false, activeUrl: primary };
 };
 
 export const predictLandmarkFrame = async (

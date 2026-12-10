@@ -78,6 +78,8 @@ def _serve_apk_file(filename: str, method: str = "GET"):
             "Content-Length": str(apk_path.stat().st_size),
             "Content-Disposition": f'attachment; filename="{filename}"',
             "Accept-Ranges": "bytes",
+            "Cache-Control": "no-store, no-cache, must-revalidate",
+            "Pragma": "no-cache",
         }
         if method == "HEAD":
             return Response(

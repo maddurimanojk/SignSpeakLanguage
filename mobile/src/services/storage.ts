@@ -7,12 +7,34 @@ const STORAGE_KEYS = {
   SETTINGS: '@signspeak_settings_v1',
 };
 
+export const DEFAULT_ONLINE_URL = (
+  process.env.EXPO_PUBLIC_API_URL || 'https://enough-faqs-movement-par.trycloudflare.com'
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+export const LAN_BACKEND_URL = 'http://192.168.1.19:8000';
+
+const DEAD_BACKEND_PATTERNS = [
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
+  /signspeak-ai-api\.onrender\.com/i,
+  /dream-portal-profiles-microwave\.trycloudflare\.com/i,
+];
+
+export const sanitizeMobileBackendUrl = (url?: string): string => {
+  const clean = (url || '').trim().replace(/\/+$/, '');
+  if (!clean || DEAD_BACKEND_PATTERNS.some((re) => re.test(clean))) {
+    return DEFAULT_ONLINE_URL;
+  }
+  return clean;
+};
+
 export const defaultSettings: AppSettings = {
   speechSpeed: 1.0,
   speechPitch: 1.0,
   speechVolume: 1.0,
   confidenceThreshold: 0.75,
-  backendUrl: process.env.EXPO_PUBLIC_API_URL || 'https://enough-faqs-movement-par.trycloudflare.com',
+  backendUrl: DEFAULT_ONLINE_URL,
   isDemoMode: false,
   themeMode: 'dark',
   cameraType: 'back',
@@ -137,7 +159,19 @@ export const computeResearchAnalytics = (trials: ResearchTrial[]): ResearchAnaly
 export const getAppSettings = async (): Promise<AppSettings> => {
   try {
     const json = await AsyncStorage.getItem(STORAGE_KEYS.SETTINGS);
-    return json ? { ...defaultSettings, ...JSON.parse(json) } : defaultSettings;
+    if (!json) return defaultSettings;
+    const parsed = JSON.parse(json) as Partial<AppSettings>;
+    const cleanUrl = sanitizeMobileBackendUrl(parsed.backendUrl);
+    const merged: AppSettings = {
+      ...defaultSettings,
+      ...parsed,
+      backendUrl: cleanUrl,
+      isDemoMode: cleanUrl !== parsed.backendUrl ? false : Boolean(parsed.isDemoMode),
+    };
+    if (cleanUrl !== parsed.backendUrl) {
+      await AsyncStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+    }
+    return merged;
   } catch (e) {
     return defaultSettings;
   }

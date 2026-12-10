@@ -42,7 +42,7 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
 
 export default function LearnScreen() {
   const router = useRouter();
-  const [selectedTab, setSelectedTab] = useState<FilterTab>('Quick12');
+  const [selectedTab, setSelectedTab] = useState<FilterTab>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeIndex, setActiveIndex] = useState<number>(0);
 

@@ -12,7 +12,7 @@ import { generateHandLandmarkPoints, landmarksToFlatArray } from '../../src/serv
 import { predictLandmarkFrame, checkBackendHealth } from '../../src/services/api';
 import { TemporalDebouncer, SentenceBuilder } from '../../src/services/temporal';
 import { speakSentence, stopSpeech } from '../../src/services/tts';
-import { getAppSettings, saveTranslationItem } from '../../src/services/storage';
+import { DEFAULT_ONLINE_URL, getAppSettings, saveTranslationItem } from '../../src/services/storage';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const CAMERA_HEIGHT = SCREEN_WIDTH * 1.1;
@@ -30,7 +30,7 @@ export default function TranslateScreen() {
   const debouncerRef = useRef<TemporalDebouncer>(new TemporalDebouncer(1500, 0.75));
   const sentenceBuilderRef = useRef<SentenceBuilder>(new SentenceBuilder());
   const phaseRef = useRef<number>(0);
-  const backendUrlRef = useRef<string>('http://localhost:8000');
+  const backendUrlRef = useRef<string>(DEFAULT_ONLINE_URL);
   const timerRef = useRef<any>(null);
   const translationStartTimeRef = useRef<number>(Date.now());
 
@@ -40,6 +40,9 @@ export default function TranslateScreen() {
       backendUrlRef.current = settings.backendUrl;
       debouncerRef.current.setConfidenceThreshold(settings.confidenceThreshold);
       const health = await checkBackendHealth(settings.backendUrl);
+      if (health.activeUrl) {
+        backendUrlRef.current = health.activeUrl;
+      }
       setIsBackendConnected(health.isAvailable);
     }
     initSettings();

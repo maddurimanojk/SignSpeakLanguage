@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowLeft, LogIn, LogOut, Wifi, WifiOff } from 'lucide-react-native';
 import { colors, spacing, borderRadius } from '../theme';
 import { useAuth } from '../context/AuthContext';
+import { checkBackendHealth, getActiveBackendState } from '../services/api';
 
 interface Props {
   title: string;
@@ -11,9 +12,31 @@ interface Props {
   isBackendConnected?: boolean;
 }
 
-export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendConnected = true }) => {
+export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendConnected }) => {
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuth();
+  const [liveConnected, setLiveConnected] = useState<boolean>(
+    isBackendConnected ?? getActiveBackendState().isConnected
+  );
+  const [checking, setChecking] = useState<boolean>(false);
+
+  const syncOnlineState = async () => {
+    setChecking(true);
+    try {
+      const res = await checkBackendHealth();
+      setLiveConnected(res.isAvailable);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof isBackendConnected === 'boolean') {
+      setLiveConnected(isBackendConnected);
+    } else {
+      syncOnlineState();
+    }
+  }, [isBackendConnected]);
 
   const handleAuthAction = async () => {
     if (isAuthenticated) {
@@ -62,19 +85,27 @@ export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendC
           )}
         </TouchableOpacity>
 
-        <View style={[styles.statusBadge, isBackendConnected ? styles.connectedBadge : styles.disconnectedBadge]}>
-          {isBackendConnected ? (
+        <TouchableOpacity
+          style={[styles.statusBadge, liveConnected ? styles.connectedBadge : styles.disconnectedBadge]}
+          onPress={syncOnlineState}
+          accessibilityLabel="Check Online Connection"
+        >
+          {liveConnected ? (
             <>
               <Wifi size={12} color={colors.accent} />
-              <Text style={[styles.statusText, { color: colors.accent }]}>Online</Text>
+              <Text style={[styles.statusText, { color: colors.accent }]}>
+                {checking ? 'Syncing' : 'Online'}
+              </Text>
             </>
           ) : (
             <>
               <WifiOff size={12} color={colors.warning} />
-              <Text style={[styles.statusText, { color: colors.warning }]}>Offline</Text>
+              <Text style={[styles.statusText, { color: colors.warning }]}>
+                {checking ? 'Connecting' : 'Connect Online'}
+              </Text>
             </>
           )}
-        </View>
+        </TouchableOpacity>
       </View>
     </View>
   );

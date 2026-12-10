@@ -9,7 +9,7 @@ class Settings:
     ENV: str = os.getenv("ENV", "development")
     PUBLIC_ONLINE_URL: str = os.getenv(
         "PUBLIC_ONLINE_URL",
-        "https://adam-binding-either-regulatory.trycloudflare.com",
+        "https://dream-portal-profiles-microwave.trycloudflare.com",
     )
     ALLOWED_ORIGINS: list = [
         o.strip()

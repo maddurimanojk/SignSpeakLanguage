@@ -1,22 +1,35 @@
 import { BackendHealthResponse, PredictionResponse } from '../types';
 
 export const LOCALHOST_BACKEND_URL = 'http://127.0.0.1:8000';
+const ACTIVE_TUNNEL_URL = 'https://dream-portal-profiles-microwave.trycloudflare.com';
+const LIVE_DISCOVERY_URL =
+  'https://raw.githubusercontent.com/maddurimanojk/SignSpeakLanguage/main/web/public/live-backend.json';
+
+function isTemporaryTunnelUrl(url: string): boolean {
+  return /\.trycloudflare\.com/i.test(url);
+}
+
+function isStaticFrontendHost(): boolean {
+  if (typeof window === 'undefined' || !window.location?.hostname) return false;
+  const host = window.location.hostname;
+  return host.endsWith('.vercel.app') || host.endsWith('.github.io');
+}
 
 function resolveOnlineBackendUrl(): string {
-  if (import.meta.env.VITE_ONLINE_API_URL) {
-    return import.meta.env.VITE_ONLINE_API_URL;
+  const envUrl = (import.meta.env.VITE_ONLINE_API_URL || '').trim().replace(/\/+$/, '');
+  if (envUrl && !isTemporaryTunnelUrl(envUrl)) {
+    return envUrl;
   }
   if (
     typeof window !== 'undefined' &&
     window.location?.origin &&
     window.location.protocol.startsWith('http') &&
     !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.origin) &&
-    !window.location.hostname.endsWith('.vercel.app') &&
-    !window.location.hostname.endsWith('.github.io')
+    !isStaticFrontendHost()
   ) {
     return window.location.origin.replace(/\/+$/, '');
   }
-  return 'https://adam-binding-either-regulatory.trycloudflare.com';
+  return ACTIVE_TUNNEL_URL;
 }
 
 export let ONLINE_BACKEND_URL = resolveOnlineBackendUrl();
@@ -27,9 +40,20 @@ export function isLocalBackendUrl(url: string): boolean {
   return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(url.trim());
 }
 
-function sanitizeBackendUrl(url: string): string {
+export function sanitizeBackendUrl(url: string): string {
   const clean = url.trim().replace(/\/+$/, '');
+  if (!clean) return ONLINE_BACKEND_URL;
   if (DEAD_LEGACY_HOSTS.some((dead) => clean.includes(dead))) {
+    return ONLINE_BACKEND_URL;
+  }
+  if (isTemporaryTunnelUrl(clean) && clean !== ACTIVE_TUNNEL_URL) {
+    return ONLINE_BACKEND_URL;
+  }
+  if (
+    typeof window !== 'undefined' &&
+    isStaticFrontendHost() &&
+    clean === window.location.origin.replace(/\/+$/, '')
+  ) {
     return ONLINE_BACKEND_URL;
   }
   return clean;
@@ -42,10 +66,13 @@ function getRuntimeOrigin(): string {
   return ONLINE_BACKEND_URL;
 }
 
-const DEFAULT_BACKEND_URL =
-  import.meta.env.VITE_ONLINE_API_URL ||
-  import.meta.env.VITE_API_URL ||
-  (typeof window !== 'undefined' ? getRuntimeOrigin() : ONLINE_BACKEND_URL);
+const DEFAULT_BACKEND_URL = isStaticFrontendHost()
+  ? ONLINE_BACKEND_URL
+  : import.meta.env.VITE_API_URL && !isTemporaryTunnelUrl(import.meta.env.VITE_API_URL)
+  ? import.meta.env.VITE_API_URL
+  : typeof window !== 'undefined'
+  ? getRuntimeOrigin()
+  : ONLINE_BACKEND_URL;
 
 export function getBackendUrl(): string {
   const saved = localStorage.getItem('signspeak_backend_url');
@@ -85,6 +112,8 @@ export async function fetchBackendHealth(
 
   const candidates = isLocalBackendUrl(primary)
     ? Array.from(new Set([primary, origin, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL]))
+    : isStaticFrontendHost()
+    ? Array.from(new Set([primary, ONLINE_BACKEND_URL]))
     : Array.from(new Set([primary, ONLINE_BACKEND_URL, origin]));
 
   const probeUrl = async (url: string) => {
@@ -154,6 +183,26 @@ export async function fetchBackendHealth(
         activeUrl: fallback.url,
       };
     } catch {
+      try {
+        const res = await fetch(`${LIVE_DISCOVERY_URL}?t=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const payload = await res.json();
+          const discoveredUrl = (payload?.backendUrl || '').trim().replace(/\/+$/, '');
+          if (discoveredUrl && discoveredUrl.startsWith('https://')) {
+            const liveProbe = await probeUrl(discoveredUrl);
+            ONLINE_BACKEND_URL = discoveredUrl;
+            setBackendUrl(liveProbe.url);
+            return {
+              isAvailable: true,
+              info: liveProbe.data,
+              latencyMs: liveProbe.latencyMs,
+              activeUrl: liveProbe.url,
+            };
+          }
+        }
+      } catch {
+        // Ignore discovery network failure
+      }
       return {
         isAvailable: false,
         info: null,

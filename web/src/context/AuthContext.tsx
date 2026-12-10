@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User, TranslationRecord, UserSettings } from '../types';
 import { supabase, isSupabaseConfigured } from '../services/supabase';
-import { setBackendUrl, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL, isLocalBackendUrl } from '../services/api';
+import { setBackendUrl, sanitizeBackendUrl, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL, isLocalBackendUrl } from '../services/api';
 
 interface AuthContextType {
   user: User | null;
@@ -19,7 +19,7 @@ interface AuthContextType {
   clearUserHistory: () => Promise<void>;
 }
 
-const defaultBackendUrl = import.meta.env.VITE_ONLINE_API_URL || ONLINE_BACKEND_URL;
+const defaultBackendUrl = ONLINE_BACKEND_URL;
 
 const defaultSettings: UserSettings = {
   speechRate: 1.0,
@@ -49,8 +49,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (savedSettings) {
       try {
         const parsed = JSON.parse(savedSettings);
-        if (parsed.backendUrl && parsed.backendUrl.includes('signspeak-ai-api.onrender.com')) {
-          parsed.backendUrl = ONLINE_BACKEND_URL;
+        if (parsed.backendUrl) {
+          parsed.backendUrl = sanitizeBackendUrl(parsed.backendUrl);
+        }
+        if (
+          typeof window !== 'undefined' &&
+          (window.location.hostname.endsWith('.vercel.app') || window.location.hostname.endsWith('.github.io'))
+        ) {
+          if (!parsed.backendUrl || isLocalBackendUrl(parsed.backendUrl)) {
+            parsed.backendUrl = ONLINE_BACKEND_URL;
+          }
+          parsed.connectionMode = 'online';
         }
         const merged = { ...defaultSettings, ...parsed };
         setSettings(merged);

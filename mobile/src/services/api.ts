@@ -1,5 +1,5 @@
 import { PredictionResponse } from '../types';
-import { analyzeCameraFrameOnDevice } from './onDeviceVision';
+import { analyzeCameraFrameOnDevice, resetBackgroundBaseline } from './onDeviceVision';
 import {
   DEFAULT_ONLINE_URL,
   LAN_BACKEND_URL,
@@ -175,15 +175,18 @@ export const predictLandmarkSequence = async (
   }
 };
 
+export { resetBackgroundBaseline };
+
 export const predictIsl154Image = async (
   _baseUrl: string,
   imageBase64: string,
   category?: string,
-  prevLandmarks?: [number, number][] | null
+  prevLandmarks?: [number, number][] | null,
+  options?: { calibrateBackgroundOnly?: boolean }
 ): Promise<PredictionResponse> => {
   // Zero-lag on-device 154-sign analysis runs directly on mobile CPU (~15ms),
-  // avoiding slow multi-second cellular uploads of camera JPEGs on every frame.
-  return analyzeCameraFrameOnDevice(imageBase64, category, prevLandmarks);
+  // using background calibration + radial finger-peak vision so no fake signs appear without a hand.
+  return analyzeCameraFrameOnDevice(imageBase64, category, prevLandmarks, options);
 };
 
 const SIGNS_LIST = [

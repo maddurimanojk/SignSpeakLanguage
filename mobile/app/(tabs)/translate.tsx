@@ -9,7 +9,7 @@ import { PredictionBadge } from '../../src/components/PredictionBadge';
 import { SentenceDisplay } from '../../src/components/SentenceDisplay';
 import { colors, spacing, borderRadius } from '../../src/theme';
 import { PredictionResponse, LandmarkPoint, SignCategory } from '../../src/types';
-import { predictIsl154Image, checkBackendHealth } from '../../src/services/api';
+import { predictIsl154Image, checkBackendHealth, resetBackgroundBaseline } from '../../src/services/api';
 import { TemporalDebouncer, SentenceBuilder } from '../../src/services/temporal';
 import { speakSentence, stopSpeech } from '../../src/services/tts';
 import { DEFAULT_ONLINE_URL, getAppSettings, saveAppSettings, saveTranslationItem } from '../../src/services/storage';
@@ -51,9 +51,10 @@ export default function TranslateScreen() {
 
   const [landmarkPoints, setLandmarkPoints] = useState<LandmarkPoint[]>([]);
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
+  const [handDetected, setHandDetected] = useState<boolean>(false);
   const [words, setWords] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState<string>(
-    'Show your hand clearly in front of the camera for instant 154-sign recognition.'
+    'Keep empty room steady for 1s to calibrate, then show your hand inside the box.'
   );
 
   const cameraRef = useRef<CameraView | null>(null);
@@ -61,6 +62,8 @@ export default function TranslateScreen() {
   const sentenceBuilderRef = useRef<SentenceBuilder>(new SentenceBuilder());
   const backendUrlRef = useRef<string>(DEFAULT_ONLINE_URL);
   const prevLandmarksRef = useRef<[number, number][] | null>(null);
+  const needsCalibrationRef = useRef<boolean>(true);
+  const handConfirmCountRef = useRef<number>(0);
   const inFlightRef = useRef<boolean>(false);
   const loopActiveRef = useRef<boolean>(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -107,6 +110,12 @@ export default function TranslateScreen() {
   };
 
   const handleCameraReady = async () => {
+    resetBackgroundBaseline();
+    needsCalibrationRef.current = true;
+    handConfirmCountRef.current = 0;
+    setHandDetected(false);
+    setPrediction(null);
+    setLandmarkPoints([]);
     setCameraReady(true);
     try {
       const sizes = await cameraRef.current?.getAvailablePictureSizesAsync();
@@ -129,7 +138,17 @@ export default function TranslateScreen() {
     }
   };
 
-  const captureAndPredictFrame = async () => {
+  const handleRecalibrateBg = () => {
+    resetBackgroundBaseline();
+    needsCalibrationRef.current = true;
+    handConfirmCountRef.current = 0;
+    setHandDetected(false);
+    setPrediction(null);
+    setLandmarkPoints([]);
+    setStatusMessage('Recalibrating empty room — keep hand away for a moment...');
+  };
+
+  const captureAndPredictFrame = async (forceNow = false) => {
     if (!cameraRef.current || inFlightRef.current || !permission?.granted) return;
     inFlightRef.current = true;
     setIsCapturing(true);
@@ -143,6 +162,23 @@ export default function TranslateScreen() {
       });
       if (!photo?.base64) return;
 
+      // Capture baseline room background on first frame after camera open/flip/reset
+      if (needsCalibrationRef.current && !forceNow) {
+        const calRes = await predictIsl154Image(
+          backendUrlRef.current,
+          photo.base64,
+          selectedScopeRef.current,
+          null,
+          { calibrateBackgroundOnly: true }
+        );
+        needsCalibrationRef.current = false;
+        setHandDetected(false);
+        setPrediction(null);
+        setLandmarkPoints([]);
+        setStatusMessage(calRes.message || 'Ready — hold your hand inside the green guide box.');
+        return;
+      }
+
       const res = await predictIsl154Image(
         backendUrlRef.current,
         photo.base64,
@@ -151,23 +187,34 @@ export default function TranslateScreen() {
       );
       const elapsed = Math.max(1, Date.now() - t0);
 
-      setPrediction(res);
       if (res.hand_detected && res.landmarks && res.landmarks.length >= 21) {
+        handConfirmCountRef.current += 1;
         setLandmarkPoints(res.landmarks.map(([x, y]) => ({ x, y })));
         prevLandmarksRef.current = res.landmarks;
-        setStatusMessage(
-          res.pose_summary ? `⚡ ${elapsed}ms · ${res.pose_summary}` : `⚡ ${elapsed}ms · Hand detected`
-        );
 
-        const debounceResult = debouncerRef.current.processPrediction(res);
-        if (debounceResult.shouldAdd) {
-          const updatedWords = sentenceBuilderRef.current.addWord(debounceResult.sign);
-          setWords(updatedWords);
+        // Require 2 steady hand frames (or explicit Identify Now) to prevent no-hand flicker
+        if (handConfirmCountRef.current >= 2 || forceNow) {
+          setHandDetected(true);
+          setPrediction(res);
+          setStatusMessage(
+            res.pose_summary ? `⚡ ${elapsed}ms · ${res.pose_summary}` : `⚡ ${elapsed}ms · Hand detected`
+          );
+
+          const debounceResult = debouncerRef.current.processPrediction(res);
+          if (debounceResult.shouldAdd) {
+            const updatedWords = sentenceBuilderRef.current.addWord(debounceResult.sign);
+            setWords(updatedWords);
+          }
+        } else {
+          setStatusMessage(`Hold hand steady inside box... (${elapsed}ms)`);
         }
       } else {
+        handConfirmCountRef.current = 0;
+        setHandDetected(false);
+        setPrediction(null);
         setLandmarkPoints([]);
         prevLandmarksRef.current = null;
-        setStatusMessage(res.message || `No hand detected (${elapsed}ms)`);
+        setStatusMessage('No hand detected — keep your hand inside the guide box.');
       }
     } catch {
       // Skip transient camera frame error cleanly
@@ -325,6 +372,16 @@ export default function TranslateScreen() {
             onCameraReady={handleCameraReady}
             animateShutter={false}
           >
+            {/* Hand Placement Guide Box */}
+            <View
+              pointerEvents="none"
+              style={[styles.guideBox, handDetected && styles.guideBoxActive]}
+            >
+              <Text style={[styles.guideLabel, handDetected && styles.guideLabelActive]}>
+                {handDetected ? 'HAND DETECTED' : 'PLACE HAND INSIDE BOX'}
+              </Text>
+            </View>
+
             <HandLandmarkOverlay
               points={landmarkPoints}
               width={SCREEN_WIDTH - spacing.md * 2}
@@ -357,14 +414,23 @@ export default function TranslateScreen() {
           <Text style={styles.captureStatusText} numberOfLines={2}>
             {statusMessage}
           </Text>
-          <TouchableOpacity
-            style={styles.snapBtn}
-            onPress={captureAndPredictFrame}
-            disabled={isCapturing}
-          >
-            <Camera size={14} color="#FFFFFF" />
-            <Text style={styles.snapBtnText}>{isCapturing ? 'Scanning...' : 'Identify Now'}</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <TouchableOpacity
+              style={[styles.snapBtn, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceBorder }]}
+              onPress={handleRecalibrateBg}
+            >
+              <RefreshCw size={13} color={colors.textPrimary} />
+              <Text style={[styles.snapBtnText, { color: colors.textPrimary }]}>Reset Bg</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.snapBtn}
+              onPress={() => captureAndPredictFrame(true)}
+              disabled={isCapturing}
+            >
+              <Camera size={14} color="#FFFFFF" />
+              <Text style={styles.snapBtnText}>{isCapturing ? 'Scanning...' : 'Identify'}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Recognized Sign Prediction Badge */}
@@ -500,6 +566,38 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.sm,
   },
   snapBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  guideBox: {
+    position: 'absolute',
+    top: '15%',
+    bottom: '10%',
+    left: '14%',
+    right: '14%',
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: 'rgba(148, 163, 184, 0.55)',
+    borderRadius: borderRadius.lg,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 8,
+  },
+  guideBoxActive: {
+    borderColor: colors.accent,
+    borderStyle: 'solid',
+    backgroundColor: 'rgba(16, 185, 129, 0.06)',
+  },
+  guideLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: 'rgba(248, 250, 252, 0.75)',
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: borderRadius.sm,
+    letterSpacing: 0.7,
+  },
+  guideLabelActive: {
+    color: colors.accent,
+  },
   candidatesBox: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,

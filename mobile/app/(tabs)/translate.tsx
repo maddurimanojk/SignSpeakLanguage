@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, Dimensions, TouchableOpacity, ScrollView } from 'react-native';
+import { StyleSheet, Text, View, Dimensions, TouchableOpacity, ScrollView, NativeModules } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Camera, AlertTriangle, RefreshCw, Sparkles } from 'lucide-react-native';
@@ -9,6 +9,7 @@ import { SentenceDisplay } from '../../src/components/SentenceDisplay';
 import { colors, spacing, borderRadius } from '../../src/theme';
 import { PredictionResponse, SignCategory } from '../../src/types';
 import { predictIsl154Image, checkBackendHealth, resetBackgroundBaseline } from '../../src/services/api';
+import { matchIsl154OnDeviceFromLandmarks } from '../../src/services/onDeviceVision';
 import { TemporalDebouncer, SentenceBuilder } from '../../src/services/temporal';
 import { speakSentence, stopSpeech } from '../../src/services/tts';
 import { DEFAULT_ONLINE_URL, getAppSettings, saveAppSettings, saveTranslationItem } from '../../src/services/storage';
@@ -139,23 +140,45 @@ export default function TranslateScreen() {
     inFlightRef.current = true;
     setIsCapturing(true);
     try {
-      const photo = await cameraRef.current.takePictureAsync({
-        base64: true,
-        quality: 0.25,
-        shutterSound: false,
-        skipProcessing: true,
-      });
-      if (!photo?.base64) return;
+      const nativeDetector = NativeModules.HandLandmarkerModule;
+      let res: PredictionResponse | null = null;
 
-      const res = await predictIsl154Image(
-        backendUrlRef.current,
-        photo.base64,
-        selectedScopeRef.current,
-        prevLandmarksRef.current,
-        { cameraFacing: cameraFacingRef.current }
-      );
+      if (nativeDetector && typeof nativeDetector.detectFromUri === 'function') {
+        const photo = await cameraRef.current.takePictureAsync({
+          base64: false,
+          quality: 0.4,
+          shutterSound: false,
+          skipProcessing: true,
+        });
+        if (!photo?.uri) return;
+        const mpRes = await nativeDetector.detectFromUri(photo.uri, true);
+        if (mpRes && mpRes.handCount > 0 && Array.isArray(mpRes.hands) && mpRes.hands[0]?.length >= 21) {
+          const pts = mpRes.hands[0].map((p: number[]) => [p[0], p[1]] as [number, number]);
+          res = matchIsl154OnDeviceFromLandmarks(
+            pts,
+            selectedScopeRef.current,
+            prevLandmarksRef.current,
+            mpRes.handCount >= 2
+          );
+        }
+      } else {
+        const photo = await cameraRef.current.takePictureAsync({
+          base64: true,
+          quality: 0.25,
+          shutterSound: false,
+          skipProcessing: true,
+        });
+        if (!photo?.base64) return;
+        res = await predictIsl154Image(
+          backendUrlRef.current,
+          photo.base64,
+          selectedScopeRef.current,
+          prevLandmarksRef.current,
+          { cameraFacing: cameraFacingRef.current }
+        );
+      }
 
-      if (res.hand_detected && res.is_valid) {
+      if (res && res.hand_detected && res.is_valid) {
         prevLandmarksRef.current = res.landmarks || null;
         setPrediction(res);
         setStatusMessage(`Detected sign: ${res.sign}`);

@@ -229,9 +229,9 @@ async function createHandLandmarker(runningMode: 'VIDEO' | 'IMAGE'): Promise<Han
         },
         runningMode,
         numHands: 2,
-        minHandDetectionConfidence: 0.55,
-        minHandPresenceConfidence: 0.55,
-        minTrackingConfidence: 0.5,
+        minHandDetectionConfidence: 0.65,
+        minHandPresenceConfidence: 0.65,
+        minTrackingConfidence: 0.55,
       });
     } catch {
       return await HandLandmarker.createFromOptions(vision, {
@@ -241,9 +241,9 @@ async function createHandLandmarker(runningMode: 'VIDEO' | 'IMAGE'): Promise<Han
         },
         runningMode,
         numHands: 2,
-        minHandDetectionConfidence: 0.55,
-        minHandPresenceConfidence: 0.55,
-        minTrackingConfidence: 0.5,
+        minHandDetectionConfidence: 0.65,
+        minHandPresenceConfidence: 0.65,
+        minTrackingConfidence: 0.55,
       });
     }
   } catch (err) {
@@ -514,7 +514,8 @@ export async function detectWebVideoFrame(
   lastVideoTimestampMs = nowMs;
   const result = resolvedVideoLandmarker.detectForVideo(video, nowMs);
 
-  if (!result?.landmarks || result.landmarks.length === 0 || result.landmarks[0].length < 21) {
+  const handScore = result?.handednesses?.[0]?.[0]?.score ?? 1;
+  if (!result?.landmarks || result.landmarks.length === 0 || result.landmarks[0].length < 21 || handScore < 0.62) {
     return {
       sign: 'NO_HAND_DETECTED',
       confidence: 0,
@@ -527,6 +528,18 @@ export async function detectWebVideoFrame(
   }
 
   const pts: [number, number][] = result.landmarks[0].map((p) => [p.x, p.y]);
+  const palmSpan = Math.hypot(pts[9][0] - pts[0][0], pts[9][1] - pts[0][1]);
+  if (palmSpan < 0.04) {
+    return {
+      sign: 'NO_HAND_DETECTED',
+      confidence: 0,
+      is_valid: false,
+      hand_detected: false,
+      inference_mode: 'MEDIAPIPE_WEB_154',
+      landmarks: [],
+      candidates: [],
+    };
+  }
   const twoHands = result.landmarks.length >= 2;
   return matchWebIsl154FromLandmarks(pts, category, prevPts, twoHands, 'MEDIAPIPE_WEB_154');
 }

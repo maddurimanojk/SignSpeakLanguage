@@ -371,41 +371,11 @@ export const Translate: React.FC = () => {
               }
               handlePredictionResponse(mpRes);
             } else {
-              // Fallback canvas pixel vision only if MediaPipe WASM/WebGL is unavailable
-              let canvas = captureCanvasRef.current;
-              if (!canvas) {
-                canvas = document.createElement('canvas');
-                captureCanvasRef.current = canvas;
-              }
-
-              canvas.width = 160;
-              canvas.height = 120;
-              const ctx = canvas.getContext('2d', { willReadFrequently: true });
-              if (ctx) {
-                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-                if (needsBgCalRef.current) {
-                  analyzeWebCanvasImageData(imgData, selectedCategoryRef.current, null, true);
-                  needsBgCalRef.current = false;
-                  setHandDetected(false);
-                  setCurrentPrediction('READY');
-                  setCurrentConfidence(0);
-                } else {
-                  const res = analyzeWebCanvasImageData(
-                    imgData,
-                    selectedCategoryRef.current,
-                    prevLandmarksRef.current,
-                    false
-                  );
-                  if (res.hand_detected && res.landmarks && res.landmarks.length >= 21) {
-                    prevLandmarksRef.current = res.landmarks as [number, number][];
-                  } else {
-                    prevLandmarksRef.current = null;
-                  }
-                  handlePredictionResponse(res);
-                }
-              }
+              // Wait cleanly for MediaPipe HandLandmarker — never guess signs from bare room pixels
+              prevLandmarksRef.current = null;
+              setHandDetected(false);
+              setCurrentPrediction('Waiting for Hand');
+              setCurrentConfidence(0);
             }
           } catch (e) {
             console.error('Inference frame error:', e);

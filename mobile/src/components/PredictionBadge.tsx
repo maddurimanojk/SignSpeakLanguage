@@ -8,58 +8,32 @@ interface Props {
 }
 
 export const PredictionBadge: React.FC<Props> = ({ prediction }) => {
-  const sign = prediction?.sign || 'READY';
-  const confidence = prediction ? Math.round(prediction.confidence * 100) : 0;
-  const mode = prediction?.inference_mode || 'MEDIAPIPE_ISL_154';
-  const isDemo = mode === 'DEMO_MOCK' || mode === 'OFFLINE';
-
-  let badgeLabel = '154-SIGN AI CAMERA';
-  if (mode === 'DEMO_MOCK') {
-    badgeLabel = 'DEMO MODE';
-  } else if (mode === 'ON_DEVICE_VISION_154') {
-    badgeLabel = 'ON-DEVICE 154 AI';
-  } else if (mode === 'VERCEL_CLOUD_ISL_154') {
-    badgeLabel = 'CLOUD 154 AI';
-  } else if (mode === 'OFFLINE') {
-    badgeLabel = 'OFFLINE';
-  } else if (mode === 'REAL_MODEL_10') {
-    badgeLabel = 'REAL MODEL (10 ISL Signs)';
-  } else if (mode === 'REAL_MODEL_27') {
-    badgeLabel = 'REAL MODEL (27 ISL Signs)';
-  } else if (mode.startsWith('REAL_MODEL')) {
-    badgeLabel = 'REAL MODEL';
-  }
+  const hasHand = Boolean(
+    prediction &&
+      prediction.hand_detected &&
+      prediction.sign &&
+      prediction.sign !== 'READY' &&
+      prediction.sign !== 'NO_HAND_DETECTED'
+  );
+  const displaySign = hasHand ? prediction!.sign : 'Waiting for Hand';
+  const confidence = hasHand && prediction ? Math.round(prediction.confidence * 100) : 0;
 
   return (
     <View style={styles.card}>
       <View style={styles.topRow}>
         <Text style={styles.headerLabel}>DETECTED SIGN</Text>
-        {prediction && (
-          <View style={[styles.badge, isDemo ? styles.demoBadge : styles.realBadge]}>
-            <Text style={styles.badgeText}>{badgeLabel}</Text>
-          </View>
-        )}
       </View>
 
-      <Text style={styles.signText}>{sign}</Text>
+      <Text style={styles.signText}>{displaySign}</Text>
 
-      {prediction?.pose_summary ? (
-        <Text style={{ fontSize: 12, color: colors.secondary, fontWeight: '600', marginTop: 4 }}>
-          Hand Pose: {prediction.pose_summary}
-        </Text>
-      ) : null}
-
-      {prediction &&
-        prediction.sign !== 'READY' &&
-        prediction.sign !== 'NO_HAND_DETECTED' &&
-        prediction.confidence > 0 && (
-          <View style={styles.meterContainer}>
-            <View style={styles.meterBarBackground}>
-              <View style={[styles.meterBarFill, { width: `${confidence}%` }]} />
-            </View>
-            <Text style={styles.confidenceText}>Confidence: {confidence}%</Text>
+      {hasHand && confidence > 0 && (
+        <View style={styles.meterContainer}>
+          <View style={styles.meterBarBackground}>
+            <View style={[styles.meterBarFill, { width: `${confidence}%` }]} />
           </View>
-        )}
+          <Text style={styles.confidenceText}>Confidence: {confidence}%</Text>
+        </View>
+      )}
     </View>
   );
 };

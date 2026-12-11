@@ -306,7 +306,7 @@ export const Translate: React.FC = () => {
         }
       } else if (!detected) {
         stableSignRef.current = { ...stableSignRef.current, sign: '', count: 0 };
-        setCurrentPrediction('NO HAND');
+        setCurrentPrediction('Waiting for Hand');
         setCurrentConfidence(0);
       } else {
         stableSignRef.current = { ...stableSignRef.current, sign: '', count: 0 };
@@ -1161,74 +1161,44 @@ export const Translate: React.FC = () => {
                     }`}
                   >
                     <Hand className="w-3.5 h-3.5" aria-hidden="true" />
-                    {handDetected ? 'Hand Detected (21 Joints)' : 'Place Hand Inside Box'}
+                    {handDetected ? 'Hand Detected' : 'Waiting for Hand'}
                   </div>
 
                   {cameraSource === 'webcam' && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = cameraFacing === 'user' ? 'environment' : 'user';
-                          setCameraFacing(next);
-                          startWebcam(undefined, next);
-                        }}
-                        className="px-3 py-1.5 rounded-full bg-blue-600/90 hover:bg-blue-500 border border-blue-400/40 text-white text-xs font-bold flex items-center gap-1.5"
-                      >
-                        <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                        {cameraFacing === 'user' ? 'Switch Back Cam' : 'Switch Front Cam'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          resetWebBackgroundBaseline();
-                          needsBgCalRef.current = true;
-                          setHandDetected(false);
-                          setCurrentPrediction('READY');
-                        }}
-                        className="px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold"
-                      >
-                        Reset Bg
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = cameraFacing === 'user' ? 'environment' : 'user';
+                        setCameraFacing(next);
+                        startWebcam(undefined, next);
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-blue-600/90 hover:bg-blue-500 border border-blue-400/40 text-white text-xs font-bold flex items-center gap-1.5"
+                    >
+                      <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                      {cameraFacing === 'user' ? 'Switch Back Cam' : 'Switch Front Cam'}
+                    </button>
                   )}
                 </div>
-
-                {/* Visual Place-Hand Box Guide */}
-                {cameraSource === 'webcam' && (
-                  <div
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute top-[14%] bottom-[16%] left-[18%] right-[18%] rounded-3xl border-2 flex items-end justify-center pb-2 transition-colors ${
-                      handDetected
-                        ? 'border-emerald-400 bg-emerald-500/5'
-                        : 'border-dashed border-slate-400/55'
-                    }`}
-                  >
-                    <span
-                      className={`px-2.5 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider uppercase bg-slate-950/80 ${
-                        handDetected ? 'text-emerald-400' : 'text-slate-300'
-                      }`}
-                    >
-                      {handDetected ? 'HAND DETECTED' : 'PLACE HAND INSIDE BOX'}
-                    </span>
-                  </div>
-                )}
 
                 <div className="absolute bottom-4 left-4 right-4 bg-slate-950/85 backdrop-blur-md p-4 rounded-2xl border border-slate-800 flex items-center justify-between z-10">
                   <div aria-live="polite">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Detected Gesture ({backendInfo?.inference_mode || 'REAL_MODEL'})
+                      Detected Sign
                     </span>
-                    <span className="text-2xl font-black text-white">{currentPrediction}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      AI Confidence
-                    </span>
-                    <span className="text-lg font-extrabold text-cyan-400">
-                      {Math.round(currentConfidence * 100)}%
+                    <span className="text-2xl font-black text-white">
+                      {handDetected ? currentPrediction : 'Waiting for Hand'}
                     </span>
                   </div>
+                  {handDetected && currentConfidence > 0 && (
+                    <div className="text-right">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                        Confidence
+                      </span>
+                      <span className="text-lg font-extrabold text-cyan-400">
+                        {Math.round(currentConfidence * 100)}%
+                      </span>
+                    </div>
+                  )}
                 </div>
               </>
             )}

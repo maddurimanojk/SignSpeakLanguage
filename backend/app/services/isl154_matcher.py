@@ -235,12 +235,13 @@ def extract_hand_descriptor(
 
     # Finger extension ratios relative to wrist -> PIP vs wrist -> TIP + joint bend cosine
     def finger_state(mcp_idx: int, pip_idx: int, tip_idx: int) -> str:
+        dm = max(_dist(wrist, pts[mcp_idx]), palm_size * 0.65)
         d_pip = _dist(wrist, pts[pip_idx])
         d_tip = _dist(wrist, pts[tip_idx])
         cos_bend = _joint_straightness(pts[mcp_idx], pts[pip_idx], pts[tip_idx])
-        if d_tip > d_pip * 1.1 and d_tip > palm_size * 1.18 and cos_bend > 0.25:
+        if d_tip > d_pip * 1.07 and d_tip > dm * 1.24 and cos_bend > 0.15:
             return "up"
-        if d_tip >= d_pip * 0.9 and cos_bend > -0.25:
+        if d_tip >= d_pip * 0.88 and cos_bend > -0.30:
             return "bent"
         return "down"
 
@@ -255,32 +256,33 @@ def extract_hand_descriptor(
     pinch_middle = _dist(thumb_tip, pts[12]) / palm_size
     pinch_ring = _dist(thumb_tip, pts[16]) / palm_size
     pinch_pinky = _dist(thumb_tip, pts[20]) / palm_size
+    thumb_out_ring = _dist(thumb_tip, ring_mcp) / palm_size
     thumb_reach = _dist(thumb_tip, pinky_mcp) / palm_size
     thumb_out_index = _dist(thumb_tip, index_mcp) / palm_size
     thumb_straight = _joint_straightness(pts[1], pts[2], pts[4])
 
     active_pinch_target: Optional[str] = None
-    if pinch_pinky < 0.42 and pinky_s != "down" and index_s == "up" and middle_s == "up" and ring_s == "up":
+    if pinch_pinky < 0.44 and pinky_s != "down" and index_s == "up" and middle_s == "up" and ring_s == "up":
         thumb_s = "pinch"
         active_pinch_target = "pinky"
         pinky_s = "pinch"
-    elif pinch_ring < 0.42 and ring_s != "down" and index_s == "up" and middle_s == "up" and pinky_s == "up":
+    elif pinch_ring < 0.44 and ring_s != "down" and index_s == "up" and middle_s == "up" and pinky_s == "up":
         thumb_s = "pinch"
         active_pinch_target = "ring"
         ring_s = "pinch"
-    elif pinch_middle < 0.42 and middle_s != "down" and index_s == "up" and ring_s == "up" and pinky_s == "up":
+    elif pinch_middle < 0.44 and middle_s != "down" and index_s == "up" and ring_s == "up" and pinky_s == "up":
         thumb_s = "pinch"
         active_pinch_target = "middle"
         middle_s = "pinch"
-    elif pinch_index < 0.42 and index_s != "down" and middle_s == "up" and ring_s == "up" and pinky_s == "up":
+    elif pinch_index < 0.44 and index_s != "down" and middle_s == "up" and ring_s == "up" and pinky_s == "up":
         thumb_s = "pinch"
         active_pinch_target = "index"
         index_s = "pinch"
-    elif pinch_index < 0.34 and index_s != "up" and middle_s != "up" and ring_s == "down" and pinky_s == "down":
+    elif pinch_index < 0.36 and index_s != "up" and middle_s != "up" and ring_s != "up" and pinky_s != "up":
         thumb_s = "pinch"
         active_pinch_target = "index"
         index_s = "pinch"
-    elif (thumb_reach > 1.02 or thumb_out_index > 0.62) and thumb_straight > 0.15:
+    elif (thumb_out_ring > 0.85 or thumb_reach > 1.05 or (thumb_out_index > 0.68 and thumb_out_ring > 0.72)) and thumb_straight > 0.1:
         thumb_s = "up"
     else:
         thumb_s = "down"
@@ -316,7 +318,7 @@ def extract_hand_descriptor(
 
     fingers = (thumb_s, index_s, middle_s, ring_s, pinky_s)
     up_count = sum(1 for f in (index_s, middle_s, ring_s, pinky_s) if f == "up")
-    if thumb_s == "up" and up_count == 0 and pinky_s == "down":
+    if thumb_s == "up" and up_count == 0 and pinky_s != "up":
         detected_shape = "thumbs_down" if orientation == "down" else "thumbs_up"
     elif up_count == 0 and thumb_s == "down" and active_pinch_target is None:
         detected_shape = "fist"
@@ -328,25 +330,25 @@ def extract_hand_descriptor(
         detected_shape = "eight_middle_pinch"
     elif active_pinch_target == "index" and middle_s == "up" and ring_s == "up" and pinky_s == "up":
         detected_shape = "nine_ok_pinch"
-    elif thumb_s == "pinch" and middle_s == "down" and ring_s == "down" and pinky_s == "down" and pinch_middle >= 0.46:
+    elif thumb_s == "pinch" and middle_s != "up" and ring_s != "up" and pinky_s != "up" and pinch_middle >= 0.46:
         detected_shape = "o_pinch"
     elif thumb_s == "pinch":
         detected_shape = "pinch"
-    elif index_s == "up" and middle_s == "down" and ring_s == "down" and pinky_s == "down" and thumb_s == "down":
+    elif index_s == "up" and middle_s != "up" and ring_s != "up" and pinky_s != "up" and thumb_s == "down":
         detected_shape = "one_index"
-    elif index_s == "up" and middle_s == "up" and ring_s == "down" and pinky_s == "down" and thumb_s == "down":
+    elif index_s == "up" and middle_s == "up" and ring_s != "up" and pinky_s != "up" and thumb_s == "down":
         detected_shape = "two_v"
-    elif thumb_s == "up" and index_s == "up" and middle_s == "up" and ring_s == "down" and pinky_s == "down":
+    elif thumb_s == "up" and index_s == "up" and middle_s == "up" and ring_s != "up" and pinky_s != "up":
         detected_shape = "three"
-    elif thumb_s == "down" and index_s == "up" and middle_s == "up" and ring_s == "up" and pinky_s == "down":
+    elif thumb_s == "down" and index_s == "up" and middle_s == "up" and ring_s == "up" and pinky_s != "up":
         detected_shape = "three_w"
     elif thumb_s == "down" and up_count == 4:
         detected_shape = "four"
     elif thumb_s == "up" and up_count == 4:
         detected_shape = "flat_down" if orientation == "down" else "open_palm"
-    elif thumb_s == "up" and index_s == "down" and middle_s == "down" and ring_s == "down" and pinky_s == "up":
+    elif thumb_s == "up" and index_s != "up" and middle_s != "up" and ring_s != "up" and pinky_s == "up":
         detected_shape = "shaka_y"
-    elif thumb_s == "up" and index_s == "up" and middle_s == "down" and ring_s == "down" and pinky_s == "up":
+    elif thumb_s == "up" and index_s == "up" and middle_s != "up" and ring_s != "up" and pinky_s == "up":
         detected_shape = "ily_airplane"
     else:
         detected_shape = "composite"

@@ -4,11 +4,10 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Camera, AlertTriangle, RefreshCw, Sparkles } from 'lucide-react-native';
 import { HeaderBar } from '../../src/components/HeaderBar';
-import { HandLandmarkOverlay } from '../../src/components/HandLandmarkOverlay';
 import { PredictionBadge } from '../../src/components/PredictionBadge';
 import { SentenceDisplay } from '../../src/components/SentenceDisplay';
 import { colors, spacing, borderRadius } from '../../src/theme';
-import { PredictionResponse, LandmarkPoint, SignCategory } from '../../src/types';
+import { PredictionResponse, SignCategory } from '../../src/types';
 import { predictIsl154Image, checkBackendHealth, resetBackgroundBaseline } from '../../src/services/api';
 import { TemporalDebouncer, SentenceBuilder } from '../../src/services/temporal';
 import { speakSentence, stopSpeech } from '../../src/services/tts';
@@ -49,21 +48,18 @@ export default function TranslateScreen() {
   const [cameraReady, setCameraReady] = useState<boolean>(false);
   const [selectedScope, setSelectedScope] = useState<ScopeFilter>('All');
 
-  const [landmarkPoints, setLandmarkPoints] = useState<LandmarkPoint[]>([]);
   const [prediction, setPrediction] = useState<PredictionResponse | null>(null);
-  const [handDetected, setHandDetected] = useState<boolean>(false);
   const [words, setWords] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState<string>(
-    'Keep empty room steady for 1s to calibrate, then show your hand inside the box.'
+    'Show your hand in front of the camera to identify a sign.'
   );
 
   const cameraRef = useRef<CameraView | null>(null);
-  const debouncerRef = useRef<TemporalDebouncer>(new TemporalDebouncer(750, 0.58));
+  const debouncerRef = useRef<TemporalDebouncer>(new TemporalDebouncer(700, 0.55));
   const sentenceBuilderRef = useRef<SentenceBuilder>(new SentenceBuilder());
   const backendUrlRef = useRef<string>(DEFAULT_ONLINE_URL);
   const prevLandmarksRef = useRef<[number, number][] | null>(null);
-  const needsCalibrationRef = useRef<boolean>(true);
-  const handConfirmCountRef = useRef<number>(0);
+  const cameraFacingRef = useRef<'front' | 'back'>('front');
   const inFlightRef = useRef<boolean>(false);
   const loopActiveRef = useRef<boolean>(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -85,8 +81,10 @@ export default function TranslateScreen() {
     async function initSettings() {
       const settings = await getAppSettings();
       backendUrlRef.current = settings.backendUrl;
-      setCameraFacing(settings.cameraType || 'front');
-      debouncerRef.current.setConfidenceThreshold(Math.min(0.65, settings.confidenceThreshold));
+      const initialFacing = settings.cameraType || 'front';
+      cameraFacingRef.current = initialFacing;
+      setCameraFacing(initialFacing);
+      debouncerRef.current.setConfidenceThreshold(Math.min(0.6, settings.confidenceThreshold));
       const health = await checkBackendHealth(settings.backendUrl);
       if (health.activeUrl) {
         backendUrlRef.current = health.activeUrl;
@@ -111,11 +109,7 @@ export default function TranslateScreen() {
 
   const handleCameraReady = async () => {
     resetBackgroundBaseline();
-    needsCalibrationRef.current = true;
-    handConfirmCountRef.current = 0;
-    setHandDetected(false);
     setPrediction(null);
-    setLandmarkPoints([]);
     try {
       const sizes = await cameraRef.current?.getAvailablePictureSizesAsync();
       if (sizes && sizes.length > 0) {
@@ -137,86 +131,44 @@ export default function TranslateScreen() {
     }
     setTimeout(() => {
       setCameraReady(true);
-    }, 350);
+    }, 250);
   };
 
-  const handleRecalibrateBg = () => {
-    resetBackgroundBaseline();
-    needsCalibrationRef.current = true;
-    handConfirmCountRef.current = 0;
-    setHandDetected(false);
-    setPrediction(null);
-    setLandmarkPoints([]);
-    setStatusMessage('Recalibrating empty room — keep hand away for a moment...');
-  };
-
-  const captureAndPredictFrame = async (forceNow = false) => {
+  const captureAndPredictFrame = async () => {
     if (!cameraRef.current || inFlightRef.current || !permission?.granted) return;
     inFlightRef.current = true;
     setIsCapturing(true);
-    const t0 = Date.now();
     try {
       const photo = await cameraRef.current.takePictureAsync({
         base64: true,
-        quality: 0.2,
+        quality: 0.25,
         shutterSound: false,
         skipProcessing: true,
       });
       if (!photo?.base64) return;
 
-      // Capture baseline room background on first frame after camera open/flip/reset
-      if (needsCalibrationRef.current && !forceNow) {
-        const calRes = await predictIsl154Image(
-          backendUrlRef.current,
-          photo.base64,
-          selectedScopeRef.current,
-          null,
-          { calibrateBackgroundOnly: true }
-        );
-        needsCalibrationRef.current = false;
-        setHandDetected(false);
-        setPrediction(null);
-        setLandmarkPoints([]);
-        setStatusMessage(calRes.message || 'Ready — hold your hand inside the green guide box.');
-        return;
-      }
-
       const res = await predictIsl154Image(
         backendUrlRef.current,
         photo.base64,
         selectedScopeRef.current,
-        prevLandmarksRef.current
+        prevLandmarksRef.current,
+        { cameraFacing: cameraFacingRef.current }
       );
-      const elapsed = Math.max(1, Date.now() - t0);
 
-      if (res.hand_detected && res.landmarks && res.landmarks.length >= 21) {
-        handConfirmCountRef.current += 1;
-        setLandmarkPoints(res.landmarks.map(([x, y]) => ({ x, y })));
-        prevLandmarksRef.current = res.landmarks;
+      if (res.hand_detected && res.is_valid) {
+        prevLandmarksRef.current = res.landmarks || null;
+        setPrediction(res);
+        setStatusMessage(`Detected sign: ${res.sign}`);
 
-        // Require 2 steady hand frames (or explicit Identify Now) to prevent no-hand flicker
-        if (handConfirmCountRef.current >= 2 || forceNow) {
-          setHandDetected(true);
-          setPrediction(res);
-          setStatusMessage(
-            res.pose_summary ? `⚡ ${elapsed}ms · ${res.pose_summary}` : `⚡ ${elapsed}ms · Hand detected`
-          );
-
-          const debounceResult = debouncerRef.current.processPrediction(res);
-          if (debounceResult.shouldAdd) {
-            const updatedWords = sentenceBuilderRef.current.addWord(debounceResult.sign);
-            setWords(updatedWords);
-          }
-        } else {
-          setStatusMessage(`Hold hand steady inside box... (${elapsed}ms)`);
+        const debounceResult = debouncerRef.current.processPrediction(res);
+        if (debounceResult.shouldAdd) {
+          const updatedWords = sentenceBuilderRef.current.addWord(debounceResult.sign);
+          setWords(updatedWords);
         }
       } else {
-        handConfirmCountRef.current = 0;
-        setHandDetected(false);
         setPrediction(null);
-        setLandmarkPoints([]);
         prevLandmarksRef.current = null;
-        setStatusMessage('No hand detected — keep your hand inside the guide box.');
+        setStatusMessage('Show your hand in front of the camera to identify a sign.');
       }
     } catch {
       // Skip transient camera frame error cleanly
@@ -249,6 +201,7 @@ export default function TranslateScreen() {
 
   const handleFlipCamera = async () => {
     const nextFacing: 'front' | 'back' = cameraFacing === 'front' ? 'back' : 'front';
+    cameraFacingRef.current = nextFacing;
     setCameraReady(false);
     setPictureSize(undefined);
     setCameraFacing(nextFacing);
@@ -364,7 +317,7 @@ export default function TranslateScreen() {
           })}
         </ScrollView>
 
-        {/* Live Camera View viewport with real MediaPipe Skeleton Overlay */}
+        {/* Live Camera View viewport (Direct Full-Frame Identification) */}
         <View style={styles.cameraWrapper}>
           <CameraView
             ref={cameraRef}
@@ -374,27 +327,11 @@ export default function TranslateScreen() {
             onCameraReady={handleCameraReady}
             animateShutter={false}
           >
-            {/* Hand Placement Guide Box */}
-            <View
-              pointerEvents="none"
-              style={[styles.guideBox, handDetected && styles.guideBoxActive]}
-            >
-              <Text style={[styles.guideLabel, handDetected && styles.guideLabelActive]}>
-                {handDetected ? 'HAND DETECTED' : 'PLACE HAND INSIDE BOX'}
-              </Text>
-            </View>
-
-            <HandLandmarkOverlay
-              points={landmarkPoints}
-              width={SCREEN_WIDTH - spacing.md * 2}
-              height={CAMERA_HEIGHT}
-            />
-
             <View style={styles.cameraHeaderOverlay}>
               <View style={styles.liveIndicator}>
                 <View style={[styles.redDot, isTranslating && styles.pulsingDot]} />
                 <Text style={styles.liveText}>
-                  {isTranslating ? 'LIVE' : 'PAUSED'} · {cameraFacing === 'front' ? 'FRONT' : 'BACK'}
+                  {cameraFacing === 'front' ? 'Front Camera' : 'Back Camera'}
                 </Text>
               </View>
 
@@ -416,23 +353,14 @@ export default function TranslateScreen() {
           <Text style={styles.captureStatusText} numberOfLines={2}>
             {statusMessage}
           </Text>
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            <TouchableOpacity
-              style={[styles.snapBtn, { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.surfaceBorder }]}
-              onPress={handleRecalibrateBg}
-            >
-              <RefreshCw size={13} color={colors.textPrimary} />
-              <Text style={[styles.snapBtnText, { color: colors.textPrimary }]}>Reset Bg</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.snapBtn}
-              onPress={() => captureAndPredictFrame(true)}
-              disabled={isCapturing}
-            >
-              <Camera size={14} color="#FFFFFF" />
-              <Text style={styles.snapBtnText}>{isCapturing ? 'Scanning...' : 'Identify'}</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={styles.snapBtn}
+            onPress={() => captureAndPredictFrame()}
+            disabled={isCapturing}
+          >
+            <Camera size={14} color="#FFFFFF" />
+            <Text style={styles.snapBtnText}>{isCapturing ? 'Identifying...' : 'Identify'}</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Recognized Sign Prediction Badge */}

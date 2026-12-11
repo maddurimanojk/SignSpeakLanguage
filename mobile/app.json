@@ -2,7 +2,7 @@
   "expo": {
     "name": "SignSpeak AI",
     "slug": "signspeak-ai",
-    "version": "1.0.11",
+    "version": "1.0.12",
     "sdkVersion": "57.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -29,7 +29,7 @@
         "android.permission.RECORD_AUDIO"
       ],
       "package": "com.signspeak.ai",
-      "versionCode": 11
+      "versionCode": 12
     },
     "plugins": [
       "expo-router",

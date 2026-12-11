@@ -182,10 +182,9 @@ export const predictIsl154Image = async (
   imageBase64: string,
   category?: string,
   prevLandmarks?: [number, number][] | null,
-  options?: { calibrateBackgroundOnly?: boolean }
+  options?: { calibrateBackgroundOnly?: boolean; cameraFacing?: 'front' | 'back' }
 ): Promise<PredictionResponse> => {
-  // Zero-lag on-device 154-sign analysis runs directly on mobile CPU (~15ms),
-  // using background calibration + radial finger-peak vision so no fake signs appear without a hand.
+  // Direct full-frame on-device 154-sign analysis runs cleanly on mobile CPU (~15ms)
   return analyzeCameraFrameOnDevice(imageBase64, category, prevLandmarks, options);
 };
 

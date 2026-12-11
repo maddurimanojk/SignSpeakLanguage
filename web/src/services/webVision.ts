@@ -301,15 +301,17 @@ export function matchWebIsl154FromLandmarks(
   const wrist = pts[0];
   const indexMcp = pts[5];
   const middleMcp = pts[9];
+  const ringMcp = pts[13];
   const pinkyMcp = pts[17];
   const palmSize = Math.max(dist(wrist, middleMcp), 1e-4);
 
   const fingerState = (mcpIdx: number, pipIdx: number, tipIdx: number): FingerState => {
+    const dm = Math.max(dist(wrist, pts[mcpIdx]), palmSize * 0.65);
     const dp = dist(wrist, pts[pipIdx]);
     const dt = dist(wrist, pts[tipIdx]);
     const cosBend = jointStraightness(pts[mcpIdx], pts[pipIdx], pts[tipIdx]);
-    if (dt > dp * 1.1 && dt > palmSize * 1.18 && cosBend > 0.25) return 'up';
-    if (dt >= dp * 0.9 && cosBend > -0.25) return 'bent';
+    if (dt > dp * 1.07 && dt > dm * 1.24 && cosBend > 0.15) return 'up';
+    if (dt >= dp * 0.88 && cosBend > -0.3) return 'bent';
     return 'down';
   };
 
@@ -323,33 +325,34 @@ export function matchWebIsl154FromLandmarks(
   const pinchM = dist(thumbTip, pts[12]) / palmSize;
   const pinchR = dist(thumbTip, pts[16]) / palmSize;
   const pinchP = dist(thumbTip, pts[20]) / palmSize;
+  const thumbOutRing = dist(thumbTip, ringMcp) / palmSize;
+  const thumbOutIndex = dist(thumbTip, indexMcp) / palmSize;
   const thumbReach = dist(thumbTip, pinkyMcp) / palmSize;
-  const thumbOut = dist(thumbTip, indexMcp) / palmSize;
   const thumbStraight = jointStraightness(pts[1], pts[2], pts[4]);
 
   let thumbS: FingerState = 'down';
   let activePinchTarget: 'index' | 'middle' | 'ring' | 'pinky' | null = null;
-  if (pinchP < 0.42 && pinkyS !== 'down' && indexS === 'up' && middleS === 'up' && ringS === 'up') {
+  if (pinchP < 0.44 && pinkyS !== 'down' && indexS === 'up' && middleS === 'up' && ringS === 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'pinky';
     pinkyS = 'pinch';
-  } else if (pinchR < 0.42 && ringS !== 'down' && indexS === 'up' && middleS === 'up' && pinkyS === 'up') {
+  } else if (pinchR < 0.44 && ringS !== 'down' && indexS === 'up' && middleS === 'up' && pinkyS === 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'ring';
     ringS = 'pinch';
-  } else if (pinchM < 0.42 && middleS !== 'down' && indexS === 'up' && ringS === 'up' && pinkyS === 'up') {
+  } else if (pinchM < 0.44 && middleS !== 'down' && indexS === 'up' && ringS === 'up' && pinkyS === 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'middle';
     middleS = 'pinch';
-  } else if (pinchI < 0.42 && indexS !== 'down' && middleS === 'up' && ringS === 'up' && pinkyS === 'up') {
+  } else if (pinchI < 0.44 && indexS !== 'down' && middleS === 'up' && ringS === 'up' && pinkyS === 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'index';
     indexS = 'pinch';
-  } else if (pinchI < 0.34 && indexS !== 'up' && middleS !== 'up' && ringS === 'down' && pinkyS === 'down') {
+  } else if (pinchI < 0.36 && indexS !== 'up' && middleS !== 'up' && ringS !== 'up' && pinkyS !== 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'index';
     indexS = 'pinch';
-  } else if ((thumbReach > 1.02 || thumbOut > 0.62) && thumbStraight > 0.15) {
+  } else if ((thumbOutRing > 0.85 || thumbReach > 1.05 || (thumbOutIndex > 0.68 && thumbOutRing > 0.72)) && thumbStraight > 0.1) {
     thumbS = 'up';
   }
 
@@ -374,7 +377,7 @@ export function matchWebIsl154FromLandmarks(
   const upCount = [indexS, middleS, ringS, pinkyS].filter((f) => f === 'up').length;
 
   let detectedShape = 'composite';
-  if (thumbS === 'up' && upCount === 0 && pinkyS === 'down') {
+  if (thumbS === 'up' && upCount === 0 && pinkyS !== 'up') {
     detectedShape = orientation === 'down' ? 'thumbs_down' : 'thumbs_up';
   } else if (upCount === 0 && thumbS === 'down' && activePinchTarget === null) {
     detectedShape = 'fist';
@@ -386,25 +389,25 @@ export function matchWebIsl154FromLandmarks(
     detectedShape = 'eight_middle_pinch';
   } else if (activePinchTarget === 'index' && middleS === 'up' && ringS === 'up' && pinkyS === 'up') {
     detectedShape = 'nine_ok_pinch';
-  } else if (thumbS === 'pinch' && middleS === 'down' && ringS === 'down' && pinkyS === 'down' && pinchM >= 0.46) {
+  } else if (thumbS === 'pinch' && middleS !== 'up' && ringS !== 'up' && pinkyS !== 'up' && pinchM >= 0.46) {
     detectedShape = 'o_pinch';
   } else if (thumbS === 'pinch') {
     detectedShape = 'pinch';
-  } else if (indexS === 'up' && middleS === 'down' && ringS === 'down' && pinkyS === 'down' && thumbS === 'down') {
+  } else if (indexS === 'up' && middleS !== 'up' && ringS !== 'up' && pinkyS !== 'up' && thumbS === 'down') {
     detectedShape = 'one_index';
-  } else if (indexS === 'up' && middleS === 'up' && ringS === 'down' && pinkyS === 'down' && thumbS === 'down') {
+  } else if (indexS === 'up' && middleS === 'up' && ringS !== 'up' && pinkyS !== 'up' && thumbS === 'down') {
     detectedShape = 'two_v';
-  } else if (thumbS === 'up' && indexS === 'up' && middleS === 'up' && ringS === 'down' && pinkyS === 'down') {
+  } else if (thumbS === 'up' && indexS === 'up' && middleS === 'up' && ringS !== 'up' && pinkyS !== 'up') {
     detectedShape = 'three';
-  } else if (thumbS === 'down' && indexS === 'up' && middleS === 'up' && ringS === 'up' && pinkyS === 'down') {
+  } else if (thumbS === 'down' && indexS === 'up' && middleS === 'up' && ringS === 'up' && pinkyS !== 'up') {
     detectedShape = 'three_w';
   } else if (thumbS === 'down' && upCount === 4) {
     detectedShape = 'four';
   } else if (thumbS === 'up' && upCount === 4) {
     detectedShape = orientation === 'down' ? 'flat_down' : 'open_palm';
-  } else if (thumbS === 'up' && indexS === 'down' && middleS === 'down' && ringS === 'down' && pinkyS === 'up') {
+  } else if (thumbS === 'up' && indexS !== 'up' && middleS !== 'up' && ringS !== 'up' && pinkyS === 'up') {
     detectedShape = 'shaka_y';
-  } else if (thumbS === 'up' && indexS === 'up' && middleS === 'down' && ringS === 'down' && pinkyS === 'up') {
+  } else if (thumbS === 'up' && indexS === 'up' && middleS !== 'up' && ringS !== 'up' && pinkyS === 'up') {
     detectedShape = 'ily_airplane';
   }
 
@@ -488,7 +491,7 @@ export function matchWebIsl154FromLandmarks(
     is_valid: true,
     hand_detected: true,
     inference_mode: modeTag,
-    pose_summary: `${twoHandsDetected ? 'Two Hands · ' : ''}${shapeLabelMap[detectedShape] || `${obsF.filter((f) => f !== 'down').length} Active Fingers`}`,
+    pose_summary: `${twoHandsDetected ? 'Two Hands ' : ''}${shapeLabelMap[detectedShape] || `${obsF.filter((f) => f !== 'down').length} Active Fingers`}`.trim(),
     candidates,
     all_probabilities: Object.fromEntries(candidates.map((c) => [c.sign, c.confidence])),
     landmarks: pts.map((p) => [Math.round(p[0] * 10000) / 10000, Math.round(p[1] * 10000) / 10000]),

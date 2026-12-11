@@ -140,4 +140,19 @@ describe('On-Device 154-Sign Standalone Vision Engine', () => {
     expect(res2.hand_detected).toBe(true);
     expect(res2.sign).not.toBe(res1.sign);
   });
+
+  test('ignores front-camera bare face oval with eye gaps when no hand is raised', () => {
+    const skin: [number, number, number] = [215, 160, 128];
+    const darkEye: [number, number, number] = [30, 28, 32];
+    const faceOnlyB64 = encodeRgbJpegBase64(96, 96, (x, y) => {
+      const inFace = x >= 26 && x <= 70 && y >= 6 && y <= 56;
+      const inLeftEye = x >= 34 && x <= 44 && y >= 18 && y <= 26;
+      const inRightEye = x >= 52 && x <= 62 && y >= 18 && y <= 26;
+      if (inFace && !inLeftEye && !inRightEye) return skin;
+      return darkEye;
+    });
+    const resFace = analyzeCameraFrameOnDevice(faceOnlyB64, undefined, null, { cameraFacing: 'front' });
+    expect(resFace.hand_detected).toBe(false);
+    expect(resFace.sign).toBe('NO_HAND_DETECTED');
+  });
 });

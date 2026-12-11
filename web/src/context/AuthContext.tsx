@@ -26,7 +26,7 @@ const defaultSettings: UserSettings = {
   speechPitch: 1.0,
   speechVolume: 1.0,
   speechVoiceURI: '',
-  confidenceThreshold: 0.70,
+  confidenceThreshold: 0.58,
   backendUrl: defaultBackendUrl,
   connectionMode: isLocalBackendUrl(defaultBackendUrl) ? 'localhost' : 'online',
   autoSpeak: true,

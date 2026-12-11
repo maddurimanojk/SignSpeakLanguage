@@ -297,15 +297,17 @@ export function matchIsl154OnDeviceFromLandmarks(
   const wrist = pts[0];
   const indexMcp = pts[5];
   const middleMcp = pts[9];
+  const ringMcp = pts[13];
   const pinkyMcp = pts[17];
   const palmSize = Math.max(dist(wrist, middleMcp), 1e-4);
 
   const fingerState = (mcpIdx: number, pipIdx: number, tipIdx: number): FingerState => {
+    const dm = Math.max(dist(wrist, pts[mcpIdx]), palmSize * 0.65);
     const dp = dist(wrist, pts[pipIdx]);
     const dt = dist(wrist, pts[tipIdx]);
     const cosBend = jointStraightness(pts[mcpIdx], pts[pipIdx], pts[tipIdx]);
-    if (dt > dp * 1.1 && dt > palmSize * 1.18 && cosBend > 0.25) return 'up';
-    if (dt >= dp * 0.9 && cosBend > -0.25) return 'bent';
+    if (dt > dp * 1.07 && dt > dm * 1.24 && cosBend > 0.15) return 'up';
+    if (dt >= dp * 0.88 && cosBend > -0.3) return 'bent';
     return 'down';
   };
 
@@ -319,33 +321,34 @@ export function matchIsl154OnDeviceFromLandmarks(
   const pinchM = dist(thumbTip, pts[12]) / palmSize;
   const pinchR = dist(thumbTip, pts[16]) / palmSize;
   const pinchP = dist(thumbTip, pts[20]) / palmSize;
+  const thumbOutRing = dist(thumbTip, ringMcp) / palmSize;
+  const thumbOutIndex = dist(thumbTip, indexMcp) / palmSize;
   const thumbReach = dist(thumbTip, pinkyMcp) / palmSize;
-  const thumbOut = dist(thumbTip, indexMcp) / palmSize;
   const thumbStraight = jointStraightness(pts[1], pts[2], pts[4]);
 
   let thumbS: FingerState = 'down';
   let activePinchTarget: 'index' | 'middle' | 'ring' | 'pinky' | null = null;
-  if (pinchP < 0.42 && pinkyS !== 'down' && indexS === 'up' && middleS === 'up' && ringS === 'up') {
+  if (pinchP < 0.44 && pinkyS !== 'down' && indexS === 'up' && middleS === 'up' && ringS === 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'pinky';
     pinkyS = 'pinch';
-  } else if (pinchR < 0.42 && ringS !== 'down' && indexS === 'up' && middleS === 'up' && pinkyS === 'up') {
+  } else if (pinchR < 0.44 && ringS !== 'down' && indexS === 'up' && middleS === 'up' && pinkyS === 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'ring';
     ringS = 'pinch';
-  } else if (pinchM < 0.42 && middleS !== 'down' && indexS === 'up' && ringS === 'up' && pinkyS === 'up') {
+  } else if (pinchM < 0.44 && middleS !== 'down' && indexS === 'up' && ringS === 'up' && pinkyS === 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'middle';
     middleS = 'pinch';
-  } else if (pinchI < 0.42 && indexS !== 'down' && middleS === 'up' && ringS === 'up' && pinkyS === 'up') {
+  } else if (pinchI < 0.44 && indexS !== 'down' && middleS === 'up' && ringS === 'up' && pinkyS === 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'index';
     indexS = 'pinch';
-  } else if (pinchI < 0.34 && indexS !== 'up' && middleS !== 'up' && ringS === 'down' && pinkyS === 'down') {
+  } else if (pinchI < 0.36 && indexS !== 'up' && middleS !== 'up' && ringS !== 'up' && pinkyS !== 'up') {
     thumbS = 'pinch';
     activePinchTarget = 'index';
     indexS = 'pinch';
-  } else if ((thumbReach > 1.02 || thumbOut > 0.62) && thumbStraight > 0.15) {
+  } else if ((thumbOutRing > 0.85 || thumbReach > 1.05 || (thumbOutIndex > 0.68 && thumbOutRing > 0.72)) && thumbStraight > 0.1) {
     thumbS = 'up';
   }
 
@@ -368,7 +371,7 @@ export function matchIsl154OnDeviceFromLandmarks(
   const upCount = [indexS, middleS, ringS, pinkyS].filter((f) => f === 'up').length;
 
   let detectedShape = 'composite';
-  if (thumbS === 'up' && upCount === 0 && pinkyS === 'down') {
+  if (thumbS === 'up' && upCount === 0 && pinkyS !== 'up') {
     detectedShape = orientation === 'down' ? 'thumbs_down' : 'thumbs_up';
   } else if (upCount === 0 && thumbS === 'down' && activePinchTarget === null) {
     detectedShape = 'fist';
@@ -380,25 +383,25 @@ export function matchIsl154OnDeviceFromLandmarks(
     detectedShape = 'eight_middle_pinch';
   } else if (activePinchTarget === 'index' && middleS === 'up' && ringS === 'up' && pinkyS === 'up') {
     detectedShape = 'nine_ok_pinch';
-  } else if (thumbS === 'pinch' && middleS === 'down' && ringS === 'down' && pinkyS === 'down' && pinchM >= 0.46) {
+  } else if (thumbS === 'pinch' && middleS !== 'up' && ringS !== 'up' && pinkyS !== 'up' && pinchM >= 0.46) {
     detectedShape = 'o_pinch';
   } else if (thumbS === 'pinch') {
     detectedShape = 'pinch';
-  } else if (indexS === 'up' && middleS === 'down' && ringS === 'down' && pinkyS === 'down' && thumbS === 'down') {
+  } else if (indexS === 'up' && middleS !== 'up' && ringS !== 'up' && pinkyS !== 'up' && thumbS === 'down') {
     detectedShape = 'one_index';
-  } else if (indexS === 'up' && middleS === 'up' && ringS === 'down' && pinkyS === 'down' && thumbS === 'down') {
+  } else if (indexS === 'up' && middleS === 'up' && ringS !== 'up' && pinkyS !== 'up' && thumbS === 'down') {
     detectedShape = 'two_v';
-  } else if (thumbS === 'up' && indexS === 'up' && middleS === 'up' && ringS === 'down' && pinkyS === 'down') {
+  } else if (thumbS === 'up' && indexS === 'up' && middleS === 'up' && ringS !== 'up' && pinkyS !== 'up') {
     detectedShape = 'three';
-  } else if (thumbS === 'down' && indexS === 'up' && middleS === 'up' && ringS === 'up' && pinkyS === 'down') {
+  } else if (thumbS === 'down' && indexS === 'up' && middleS === 'up' && ringS === 'up' && pinkyS !== 'up') {
     detectedShape = 'three_w';
   } else if (thumbS === 'down' && upCount === 4) {
     detectedShape = 'four';
   } else if (thumbS === 'up' && upCount === 4) {
     detectedShape = orientation === 'down' ? 'flat_down' : 'open_palm';
-  } else if (thumbS === 'up' && indexS === 'down' && middleS === 'down' && ringS === 'down' && pinkyS === 'up') {
+  } else if (thumbS === 'up' && indexS !== 'up' && middleS !== 'up' && ringS !== 'up' && pinkyS === 'up') {
     detectedShape = 'shaka_y';
-  } else if (thumbS === 'up' && indexS === 'up' && middleS === 'down' && ringS === 'down' && pinkyS === 'up') {
+  } else if (thumbS === 'up' && indexS === 'up' && middleS !== 'up' && ringS !== 'up' && pinkyS === 'up') {
     detectedShape = 'ily_airplane';
   }
 
@@ -463,7 +466,7 @@ export function matchIsl154OnDeviceFromLandmarks(
     is_valid: true,
     hand_detected: true,
     inference_mode: 'ON_DEVICE_VISION_154',
-    pose_summary: `${twoHandsDetected ? 'Two Hands · ' : ''}${activeFingers} Active Fingers${motion !== 'steady' ? ` · ${motion}` : ''}`,
+    pose_summary: `${twoHandsDetected ? 'Two Hands ' : ''}${activeFingers} Active Fingers`,
     candidates,
     landmarks: pts.map((p) => [Math.round(p[0] * 10000) / 10000, Math.round(p[1] * 10000) / 10000]),
   };
@@ -476,14 +479,8 @@ const REUSED_MASK = new Uint8Array(GRID_PIXELS);
 const REUSED_COMP = new Int16Array(GRID_PIXELS);
 const BFS_QUEUE = new Int16Array(GRID_PIXELS);
 
-let hasBackgroundBaseline = false;
-const BG_RGB = new Uint8Array(GRID_PIXELS * 3);
-let bgAvgLum = 0;
-
 export function resetBackgroundBaseline(): void {
-  hasBackgroundBaseline = false;
-  BG_RGB.fill(0);
-  bgAvgLum = 0;
+  // Background locking is no longer enforced; hands are detected directly anywhere in frame
 }
 
 const noHandResult = (message: string): PredictionResponse => ({
@@ -498,67 +495,53 @@ const noHandResult = (message: string): PredictionResponse => ({
   message,
 });
 
+interface CandidateBlob {
+  compId: number;
+  count: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  leftHalf: number;
+  rightHalf: number;
+  score: number;
+}
+
 export function analyzeCameraFrameOnDevice(
   imageBase64: string,
   category?: string,
   prevLandmarks?: [number, number][] | null,
-  options?: { calibrateBackgroundOnly?: boolean; skipBackgroundModel?: boolean }
+  options?: { calibrateBackgroundOnly?: boolean; skipBackgroundModel?: boolean; cameraFacing?: 'front' | 'back' }
 ): PredictionResponse {
   try {
     if (!imageBase64) {
-      return noHandResult('Show your hand inside the green box.');
+      return noHandResult('Show your hand to identify a sign.');
     }
+    if (options?.calibrateBackgroundOnly) {
+      return noHandResult('Show your hand to identify a sign.');
+    }
+
     const clean = imageBase64.includes(',') ? imageBase64.split(',', 2)[1] : imageBase64;
     const rawBuf = Buffer.from(clean, 'base64');
     const exifOrient = readJpegExifOrientation(rawBuf);
     const decoded = jpeg.decode(rawBuf, { useTArray: true, formatAsRGBA: true });
     const { width, height, data } = decoded;
     if (!width || !height || !data) {
-      return noHandResult('Show your hand inside the green box.');
+      return noHandResult('Show your hand to identify a sign.');
     }
 
     const gridW = FAST_GRID;
     const gridH = FAST_GRID;
 
-    if (options?.calibrateBackgroundOnly && !options?.skipBackgroundModel) {
-      let lumSum = 0;
-      for (let gy = 0; gy < gridH; gy++) {
-        const bgRow = gy * gridW;
-        for (let gx = 0; gx < gridW; gx++) {
-          const off = sampleOrientedPixel(data, width, height, gx, gy, gridW, gridH, exifOrient);
-          const bi = (bgRow + gx) * 3;
-          BG_RGB[bi] = data[off];
-          BG_RGB[bi + 1] = data[off + 1];
-          BG_RGB[bi + 2] = data[off + 2];
-          lumSum += (data[off] + data[off + 1] + data[off + 2]) / 3;
-        }
-      }
-      bgAvgLum = lumSum / GRID_PIXELS;
-      hasBackgroundBaseline = true;
-      return noHandResult('Camera calibrated — place your hand inside the green box.');
-    }
-
-    let lumShift = 0;
-    if (hasBackgroundBaseline && !options?.skipBackgroundModel) {
-      let curLumSum = 0;
-      for (let gy = 0; gy < gridH; gy += 2) {
-        for (let gx = 0; gx < gridW; gx += 2) {
-          const off = sampleOrientedPixel(data, width, height, gx, gy, gridW, gridH, exifOrient);
-          curLumSum += (data[off] + data[off + 1] + data[off + 2]) / 3;
-        }
-      }
-      lumShift = curLumSum / ((gridH * gridW) / 4) - bgAvgLum;
-    }
-
-    const roiX0 = 8;
-    const roiX1 = 56;
-    const roiY0 = 8;
-    const roiY1 = 58;
+    // Full natural camera field (no restrictive placement box)
+    const roiX0 = 3;
+    const roiX1 = 61;
+    const roiY0 = 3;
+    const roiY1 = 62;
     const roiArea = (roiX1 - roiX0) * (roiY1 - roiY0);
 
     REUSED_RAW_MASK.fill(0);
     REUSED_MASK.fill(0);
-    let bgDiffChangedPixels = 0;
 
     for (let gy = roiY0; gy < roiY1; gy++) {
       const gRow = gy * gridW;
@@ -568,31 +551,23 @@ export function analyzeCameraFrameOnDevice(
         const g = data[off + 1];
         const b = data[off + 2];
 
+        const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
         const y = (77 * r + 150 * g + 29 * b) >> 8;
         const cb = 128 + ((-43 * r - 85 * g + 128 * b) >> 8);
         const cr = 128 + ((128 * r - 107 * g - 21 * b) >> 8);
         const isSkinColor =
-          y > 48 &&
-          y < 245 &&
-          r > b + 10 &&
-          r > ((g * 240) >> 8) &&
-          cb >= 77 &&
-          cb <= 129 &&
-          cr >= 134 &&
-          cr <= 176;
+          y > 42 &&
+          y < 248 &&
+          maxC - minC > 10 &&
+          r > b + 6 &&
+          r >= ((g * 224) >> 8) &&
+          cb >= 70 &&
+          cb <= 135 &&
+          cr >= 131 &&
+          cr <= 182;
 
-        let isForeground = isSkinColor;
-        if (hasBackgroundBaseline && !options?.skipBackgroundModel) {
-          const bi = (gRow + gx) * 3;
-          const dr = Math.abs(r - Math.min(255, Math.max(0, BG_RGB[bi] + lumShift)));
-          const dg = Math.abs(g - Math.min(255, Math.max(0, BG_RGB[bi + 1] + lumShift)));
-          const db = Math.abs(b - Math.min(255, Math.max(0, BG_RGB[bi + 2] + lumShift)));
-          const diff = dr + dg + db;
-          if (diff > 45) bgDiffChangedPixels++;
-          isForeground = isSkinColor && diff > 38;
-        }
-
-        if (isForeground) {
+        if (isSkinColor) {
           REUSED_RAW_MASK[gRow + gx] = 1;
         }
       }
@@ -600,17 +575,19 @@ export function analyzeCameraFrameOnDevice(
 
     let borderSkin = 0;
     let borderSamples = 0;
-    for (let gy = 1; gy < 6; gy++) {
+    for (let gy = 1; gy < 5; gy++) {
       for (let gx = 4; gx < gridW - 4; gx += 2) {
         const off = sampleOrientedPixel(data, width, height, gx, gy, gridW, gridH, exifOrient);
         const r = data[off];
         const g = data[off + 1];
         const b = data[off + 2];
+        const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
         const y = (77 * r + 150 * g + 29 * b) >> 8;
         const cb = 128 + ((-43 * r - 85 * g + 128 * b) >> 8);
         const cr = 128 + ((128 * r - 107 * g - 21 * b) >> 8);
         borderSamples++;
-        if (y > 48 && r > b + 10 && cb >= 77 && cb <= 129 && cr >= 134 && cr <= 176) {
+        if (y > 42 && maxC - minC > 10 && r > b + 6 && cb >= 70 && cb <= 135 && cr >= 131 && cr <= 182) {
           borderSkin++;
         }
       }
@@ -633,18 +610,10 @@ export function analyzeCameraFrameOnDevice(
       }
     }
 
-    // Extract largest connected skin component inside ROI (prevents edge/face bleed)
     REUSED_COMP.fill(0);
-    let bestCount = 0;
-    let bestMinX = gridW;
-    let bestMaxX = 0;
-    let bestMinY = gridH;
-    let bestMaxY = 0;
+    const blobs: CandidateBlob[] = [];
     let totalFg = 0;
-    let leftHalfSkin = 0;
-    let rightHalfSkin = 0;
     let compId = 0;
-    let bestCompId = 0;
 
     for (let gy = roiY0 + 1; gy < roiY1 - 1; gy++) {
       for (let gx = roiX0 + 1; gx < roiX1 - 1; gx++) {
@@ -656,6 +625,8 @@ export function analyzeCameraFrameOnDevice(
         BFS_QUEUE[tail++] = start;
         REUSED_COMP[start] = compId;
         let cnt = 0;
+        let leftH = 0;
+        let rightH = 0;
         let cMinX = gx;
         let cMaxX = gx;
         let cMinY = gy;
@@ -666,8 +637,8 @@ export function analyzeCameraFrameOnDevice(
           const cx = idx % gridW;
           cnt++;
           totalFg++;
-          if (cx < 32) leftHalfSkin++;
-          else rightHalfSkin++;
+          if (cx < 32) leftH++;
+          else rightH++;
           if (cx < cMinX) cMinX = cx;
           if (cx > cMaxX) cMaxX = cx;
           if (cy < cMinY) cMinY = cy;
@@ -681,16 +652,74 @@ export function analyzeCameraFrameOnDevice(
             }
           }
         }
-        if (cnt > bestCount) {
-          bestCount = cnt;
-          bestCompId = compId;
-          bestMinX = cMinX;
-          bestMaxX = cMaxX;
-          bestMinY = cMinY;
-          bestMaxY = cMaxY;
+        const cw = Math.max(cMaxX - cMinX, 1);
+        const ch = Math.max(cMaxY - cMinY, 1);
+        if (cnt >= 75 && cw >= 5 && ch >= 7) {
+          // Reject front-camera face oval ONLY when wide solid forehead sits above eye holes flanked by cheeks
+          let foreheadHits = 0;
+          let foreheadTotal = 0;
+          const fhY0 = cMinY + Math.floor(ch * 0.08);
+          const fhY1 = cMinY + Math.floor(ch * 0.24);
+          for (let fy = fhY0; fy <= fhY1; fy++) {
+            for (let fx = cMinX; fx <= cMaxX; fx++) {
+              foreheadTotal++;
+              if (REUSED_COMP[fy * gridW + fx] === compId) foreheadHits++;
+            }
+          }
+          const foreheadRatio = foreheadTotal > 0 ? foreheadHits / foreheadTotal : 0;
+
+          let eyeBandTotal = 0;
+          let eyeBandHoles = 0;
+          const ebY0 = cMinY + Math.floor(ch * 0.26);
+          const ebY1 = cMinY + Math.floor(ch * 0.5);
+          const ebX0 = cMinX + Math.floor(cw * 0.16);
+          const ebX1 = cMaxX - Math.floor(cw * 0.16);
+          for (let ey = ebY0; ey <= ebY1; ey++) {
+            for (let ex = ebX0; ex <= ebX1; ex++) {
+              eyeBandTotal++;
+              if (REUSED_COMP[ey * gridW + ex] !== compId) eyeBandHoles++;
+            }
+          }
+          const eyeHoleRatio = eyeBandTotal > 0 ? eyeBandHoles / eyeBandTotal : 0;
+          const isFrontFaceOval =
+            options?.cameraFacing !== 'back' &&
+            cMinY <= 14 &&
+            ch >= 14 &&
+            cw >= 12 &&
+            foreheadRatio >= 0.65 &&
+            eyeHoleRatio >= 0.14 &&
+            eyeHoleRatio <= 0.52;
+
+          if (!isFrontFaceOval) {
+            const centerBias = (cMinY + cMaxY) * 0.5 > 22 ? 1.25 : 1.0;
+            blobs.push({
+              compId,
+              count: cnt,
+              minX: cMinX,
+              maxX: cMaxX,
+              minY: cMinY,
+              maxY: cMaxY,
+              leftHalf: leftH,
+              rightHalf: rightH,
+              score: cnt * centerBias,
+            });
+          }
         }
       }
     }
+
+    blobs.sort((a, b) => b.score - a.score);
+    const chosen = blobs[0];
+    if (!chosen) {
+      return noHandResult('Show your hand to identify a sign.');
+    }
+
+    const bestCount = chosen.count;
+    const bestCompId = chosen.compId;
+    const bestMinX = chosen.minX;
+    const bestMaxX = chosen.maxX;
+    const bestMinY = chosen.minY;
+    const bestMaxY = chosen.maxY;
 
     const coverage = bestCount / roiArea;
     const bw = Math.max(bestMaxX - bestMinX, 1);
@@ -699,20 +728,19 @@ export function analyzeCameraFrameOnDevice(
     const topWallCover = borderSamples > 0 && borderSkin / borderSamples > 0.72 && coverage > 0.65;
 
     if (
-      bestCount < 90 ||
-      coverage < 0.045 ||
-      coverage > 0.78 ||
+      bestCount < 75 ||
+      coverage < 0.025 ||
+      coverage > 0.8 ||
       topWallCover ||
-      solidity < 0.22 ||
-      bw < 6 ||
-      bh < 8 ||
-      (hasBackgroundBaseline && !options?.skipBackgroundModel && bgDiffChangedPixels < 60)
+      solidity < 0.2 ||
+      bw < 5 ||
+      bh < 7
     ) {
-      return noHandResult('No hand detected — place your hand inside the green box.');
+      return noHandResult('Show your hand to identify a sign.');
     }
 
     const twoHandsDetected =
-      bw > 28 && leftHalfSkin > totalFg * 0.28 && rightHalfSkin > totalFg * 0.28;
+      blobs.length >= 2 && blobs[1].count >= bestCount * 0.45 && Math.abs((blobs[0].minX + blobs[0].maxX) - (blobs[1].minX + blobs[1].maxX)) > 16;
 
     let bestRowY = Math.floor(bestMinY + bh * 0.65);
     let bestRowWidth = 0;
@@ -742,7 +770,6 @@ export function analyzeCameraFrameOnDevice(
     const palmGy = bestRowY;
     const approxPalmRadius = Math.max(bestRowWidth * 0.54, bh * 0.22, 3.5);
 
-    // Gap-breaking 33-ray scan (-170 deg to -10 deg) so disconnected background edges never bridge fingers
     const numRays = 33;
     const rayReach = new Float32Array(numRays);
     for (let i = 0; i < numRays; i++) {
@@ -866,6 +893,6 @@ export function analyzeCameraFrameOnDevice(
 
     return matchIsl154OnDeviceFromLandmarks(pts, category, prevLandmarks, twoHandsDetected);
   } catch {
-    return noHandResult('Could not decode camera frame; keep lighting steady.');
+    return noHandResult('Show your hand to identify a sign.');
   }
 }

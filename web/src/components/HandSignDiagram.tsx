@@ -379,6 +379,10 @@ export const HandSignDiagram: React.FC<Props> = ({ sign, compact = false }) => {
 
       {/* Clear Step-by-Step Guide Badges */}
       <div className="flex-1 w-full space-y-2 text-left">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-[11px]">
+          <span className="text-cyan-400 font-extrabold uppercase tracking-wider">Sign Identified</span>
+          <span className="text-white font-black text-right">{sign.name}</span>
+        </div>
         <div className="grid grid-cols-1 gap-1.5 text-[11px]">
           <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800">
             <span className="text-slate-400 font-bold">1. Hand Shape</span>

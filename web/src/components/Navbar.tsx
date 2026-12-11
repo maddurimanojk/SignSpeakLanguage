@@ -4,7 +4,6 @@ import {
   Sparkles,
   Menu,
   X,
-  LogOut,
   LayoutDashboard,
   Settings,
   Accessibility,
@@ -26,7 +25,7 @@ export const Navbar: React.FC = () => {
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, logout, settings, updateSettings } = useAuth();
+  const { user, isAuthenticated, settings, updateSettings } = useAuth();
 
   const navLinks = [
     { name: 'Home', path: '/' },
@@ -85,11 +84,6 @@ export const Navbar: React.FC = () => {
   const isActive = (path: string) => {
     if (path === '/') return location.pathname === '/';
     return location.pathname.startsWith(path);
-  };
-
-  const handleLogout = () => {
-    logout();
-    navigate('/');
   };
 
   const toggleConnectionMode = () => {
@@ -174,11 +168,11 @@ export const Navbar: React.FC = () => {
                 aria-hidden="true"
               />
               {!isNetworkOnline ? (
-                <span>Offline</span>
+                <span>Net OFF · Offline</span>
               ) : settings.connectionMode === 'online' ? (
                 <>
                   <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Online Mode</span>
+                  <span>{backendOnline ? 'Net ON · Online' : 'Net ON · Sync'}</span>
                 </>
               ) : (
                 <>
@@ -311,15 +305,6 @@ export const Navbar: React.FC = () => {
                   <LayoutDashboard className="w-4 h-4 text-cyan-400" aria-hidden="true" />
                   {user?.fullName?.split(' ')[0] || 'Account'}
                 </Link>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/30 transition-all"
-                  title="Log out"
-                  aria-label="Log out"
-                >
-                  <LogOut className="w-4 h-4" aria-hidden="true" />
-                </button>
               </div>
             ) : (
               <Link

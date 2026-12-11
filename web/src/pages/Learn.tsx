@@ -23,6 +23,10 @@ import { useAuth } from '../context/AuthContext';
 import { ISLSignItem } from '../types';
 import { HandSignDiagram } from '../components/HandSignDiagram';
 
+const PRACTICAL_ISL_SIGNS: ISLSignItem[] = ISL_CURRICULUM.filter(
+  (s) => !/^Letter\s+[A-Z]$/i.test(s.name)
+);
+
 const ESSENTIAL_SIGN_NAMES = [
   'Hello / Namaste',
   'Help',
@@ -45,14 +49,14 @@ const SIMPLE_TOPICS: { id: string; emoji: string; label: string; sub: string }[]
   { id: 'People', emoji: '👨‍👩‍👧', label: 'Family & People', sub: 'Mother, Father, Friend' },
   { id: 'Places', emoji: '🏥', label: 'Home & Places', sub: 'Home, Hospital, Bus' },
   { id: 'Phrases', emoji: '💬', label: 'Daily Talk', sub: 'Hello, Yes, No, Sorry' },
-  { id: 'Basic', emoji: '🔤', label: 'A-Z & 1-10', sub: 'Letters & numbers' },
+  { id: 'Basic', emoji: '🔢', label: 'Numbers & Basics', sub: '0 to 100 numbers' },
 ];
 
 export const Learn: React.FC = () => {
   const { settings } = useAuth();
   const [simpleMode, setSimpleMode] = useState<boolean>(true);
   const [autoVoice, setAutoVoice] = useState<boolean>(true);
-  const [selectedCategory, setSelectedCategory] = useState<string>('Essential');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -82,17 +86,17 @@ export const Learn: React.FC = () => {
   }, [learnedIds]);
 
   const essentialSigns = useMemo(() => {
-    return ESSENTIAL_SIGN_NAMES.map((name) => ISL_CURRICULUM.find((s) => s.name === name)).filter(
+    return ESSENTIAL_SIGN_NAMES.map((name) => PRACTICAL_ISL_SIGNS.find((s) => s.name === name)).filter(
       (s): s is ISLSignItem => Boolean(s)
     );
   }, []);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {
-      All: ISL_CURRICULUM.length,
+      All: PRACTICAL_ISL_SIGNS.length,
       Essential: essentialSigns.length,
     };
-    for (const item of ISL_CURRICULUM) {
+    for (const item of PRACTICAL_ISL_SIGNS) {
       counts[item.category] = (counts[item.category] || 0) + 1;
     }
     return counts;
@@ -106,7 +110,7 @@ export const Learn: React.FC = () => {
         : essentialSigns;
     }
 
-    return ISL_CURRICULUM.filter((sign) => {
+    return PRACTICAL_ISL_SIGNS.filter((sign) => {
       const matchesCategory = selectedCategory === 'All' || sign.category === selectedCategory;
       const matchesDifficulty = selectedDifficulty === 'All' || sign.difficulty === selectedDifficulty;
       const q = searchTerm.trim().toLowerCase();
@@ -155,7 +159,7 @@ export const Learn: React.FC = () => {
     const shuffled = [...pool].sort(() => Math.random() - 0.5);
     const chosen = shuffled.slice(0, Math.min(5, shuffled.length));
     const deck = chosen.map((target) => {
-      const distractors = ISL_CURRICULUM.filter((s) => s.id !== target.id)
+      const distractors = PRACTICAL_ISL_SIGNS.filter((s) => s.id !== target.id)
         .sort(() => Math.random() - 0.5)
         .slice(0, 3)
         .map((s) => s.name);
@@ -203,8 +207,8 @@ export const Learn: React.FC = () => {
       ? filteredSigns[Math.min(sessionIndex, filteredSigns.length - 1)]
       : null;
 
-  const progressPct = Math.round((learnedIds.length / ISL_CURRICULUM.length) * 100);
-  const fullCategories = ['Essential', 'All', 'Emergency', 'Food', 'People', 'Places', 'Phrases', 'Basic'];
+  const progressPct = Math.round((learnedIds.length / Math.max(PRACTICAL_ISL_SIGNS.length, 1)) * 100);
+  const fullCategories = ['All', 'Essential', 'Emergency', 'Food', 'People', 'Places', 'Phrases', 'Basic'];
 
   return (
     <div className="space-y-6 pb-12">
@@ -247,7 +251,7 @@ export const Learn: React.FC = () => {
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                All {ISL_CURRICULUM.length} Signs
+                All {PRACTICAL_ISL_SIGNS.length} Real-Life Signs
               </button>
 
               <button
@@ -265,12 +269,12 @@ export const Learn: React.FC = () => {
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-              {simpleMode ? 'Learn Signs with Hand Pictures' : `Learn Indian Sign Language (${ISL_CURRICULUM.length} Signs)`}
+              {simpleMode ? 'Learn 154 Real-Life Signs (No Alphabetics)' : `Learn Indian Sign Language (${PRACTICAL_ISL_SIGNS.length} Signs)`}
             </h1>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
               {simpleMode
-                ? 'No reading needed: look at the hand picture, tap Hear Sound, and copy the hand movement step by step.'
-                : `Browse and practice all ${ISL_CURRICULUM.length} AI-supported signs across daily life categories.`}
+                ? 'Look at the Sign Identified hand diagram, tap Hear Sound, and copy the hand movement step by step.'
+                : `Browse and practice all ${PRACTICAL_ISL_SIGNS.length} AI-supported real-life signs across daily categories (zero A-Z alphabetics).`}
             </p>
           </div>
 
@@ -278,7 +282,7 @@ export const Learn: React.FC = () => {
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="text-slate-300">{simpleMode ? 'Signs You Know' : 'Session Progress'}</span>
               <span className="text-cyan-400">
-                {learnedIds.length} / {ISL_CURRICULUM.length} ({progressPct}%)
+                {learnedIds.length} / {PRACTICAL_ISL_SIGNS.length} ({progressPct}%)
               </span>
             </div>
             <div className="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden border border-slate-800">

@@ -8,6 +8,7 @@ function loadSigns154() {
   const candidates = [
     path.join(process.cwd(), 'backend', 'app', 'data', 'isl_signs_154.json'),
     path.join(process.cwd(), 'web', 'public', 'isl_signs_154.json'),
+    path.join(process.cwd(), 'public', 'isl_signs_154.json'),
     path.join(process.cwd(), '..', 'backend', 'app', 'data', 'isl_signs_154.json'),
   ];
   for (const p of candidates) {
@@ -101,7 +102,7 @@ function dist(a, b) {
   return Math.hypot(a[0] - b[0], a[1] - b[1]);
 }
 
-export function matchFromLandmarks(pts, category, prevPts) {
+export function matchFromLandmarks(pts, category, prevPts, twoHandsDetected = false) {
   const signs = loadSigns154();
   if (!pts || pts.length < 21 || signs.length === 0) {
     return {
@@ -182,29 +183,35 @@ export function matchFromLandmarks(pts, category, prevPts) {
       else if (obsF[i] === 'bent' || prof.fingers[i] === 'bent') fs += weights[i] * 0.45;
     }
     let score = fs / 6.1;
+    if (prof.twoHands === twoHandsDetected) score += 0.14;
+    else if (prof.twoHands && !twoHandsDetected) score -= 0.08;
     if (prof.orientation === orientation) score += 0.08;
     if (motion !== 'steady' && prof.motion === motion) score += 0.14;
     if (prof.shape === 'thumbs_up' && thumbS === 'up' && upCount === 0 && orientation !== 'down') {
-      score += ['Yes', 'Good'].includes(item.name) ? 0.22 : 0.12;
+      score += ['Yes', 'Good'].includes(item.name) ? 0.24 : 0.12;
     } else if (prof.shape === 'shaka_phone' && thumbS === 'up' && pinkyS === 'up' && indexS === 'down') {
-      score += ['Water', 'Phone / Mobile', 'Call Me', 'Drink'].includes(item.name) ? 0.22 : 0.10;
+      score += ['Water', 'Phone / Mobile', 'Call Me', 'Drink'].includes(item.name) ? 0.24 : 0.10;
     } else if (prof.shape === 'pinch' && thumbS === 'pinch') {
-      score += ['Food / Eat', 'Rice', 'Tea', 'Hungry'].includes(item.name) ? 0.20 : 0.10;
+      score += ['Food / Eat', 'Rice', 'Tea', 'Hungry'].includes(item.name) ? 0.22 : 0.10;
     } else if (prof.shape === 'one_index' && upCount === 1 && indexS === 'up') {
-      score += item.name.toLowerCase().includes('one') || ['1', 'Wait', 'I / Me'].includes(item.name) ? 0.20 : 0.08;
+      score += item.name.toLowerCase().includes('one') || ['1', 'Wait', 'I / Me'].includes(item.name) ? 0.22 : 0.08;
     } else if (prof.shape === 'two_v' && upCount === 2 && indexS === 'up' && middleS === 'up') {
-      score += item.name.toLowerCase().includes('two') || ['2', 'Walk', 'Look / Watch'].includes(item.name) ? 0.20 : 0.08;
+      score += item.name.toLowerCase().includes('two') || ['2', 'Walk', 'Look / Watch'].includes(item.name) ? 0.22 : 0.08;
     } else if (prof.shape === 'three' && thumbS === 'up' && indexS === 'up' && middleS === 'up' && ringS === 'down') {
-      score += item.name.toLowerCase().includes('three') || item.name === '3' ? 0.22 : 0.08;
+      score += item.name.toLowerCase().includes('three') || item.name === '3' ? 0.24 : 0.08;
     } else if (prof.shape === 'four' && thumbS === 'down' && upCount === 4) {
-      score += item.name.toLowerCase().includes('four') || item.name === '4' ? 0.22 : 0.08;
+      score += item.name.toLowerCase().includes('four') || item.name === '4' ? 0.24 : 0.08;
     } else if (prof.shape === 'open_palm' && thumbS === 'up' && upCount === 4) {
-      if (spread === 'wide' && ['Five', '5', 'Stop', 'Hello / Namaste', 'Please'].includes(item.name)) score += 0.18;
+      if (twoHandsDetected && prof.twoHands) {
+        score += ['Hello / Namaste', 'Home', 'Hospital', 'Help'].includes(item.name) ? 0.24 : 0.14;
+      } else if (spread === 'wide' && ['Five', '5', 'Stop', 'Father', 'Mother'].includes(item.name)) {
+        score += 0.20;
+      }
     } else if (prof.shape === 'fist' && upCount === 0 && thumbS !== 'up') {
-      score += ['Sorry', 'Help', 'Zero', '0'].includes(item.name) ? 0.18 : 0.08;
+      score += ['Sorry', 'Help', 'Zero', '0'].includes(item.name) ? 0.20 : 0.08;
     }
 
-    const finalScore = Math.min(0.97, Math.max(0.55, 0.56 + score * 0.30));
+    const finalScore = Math.min(0.96, Math.max(0.55, 0.56 + score * 0.30));
     return { item, conf: Math.round(finalScore * 1000) / 1000 };
   });
 
@@ -223,7 +230,7 @@ export function matchFromLandmarks(pts, category, prevPts) {
     is_valid: true,
     hand_detected: true,
     inference_mode: 'VERCEL_CLOUD_ISL_154',
-    pose_summary: `${obsF.filter((f) => f !== 'down').length} Active Fingers`,
+    pose_summary: `${twoHandsDetected ? 'Two Hands · ' : ''}${obsF.filter((f) => f !== 'down').length} Active Fingers`,
     candidates,
     all_probabilities: Object.fromEntries(candidates.map((c) => [c.sign, c.confidence])),
     landmarks: pts.map((p) => [Math.round(p[0] * 10000) / 10000, Math.round(p[1] * 10000) / 10000]),
@@ -239,36 +246,77 @@ export function analyzeJpegBase64(imageB64, category, prevPts) {
     return matchFromLandmarks([], category, prevPts);
   }
 
-  const gridW = 72;
-  const gridH = 72;
+  const gridW = 48;
+  const gridH = 48;
+  const roiX0 = 6;
+  const roiX1 = 42;
+  const roiY0 = 6;
+  const roiY1 = 44;
+  const roiArea = (roiX1 - roiX0) * (roiY1 - roiY0);
+
+  const rawMask = new Uint8Array(gridW * gridH);
   const mask = new Uint8Array(gridW * gridH);
+
+  for (let gy = roiY0; gy < roiY1; gy++) {
+    const sy = ((gy * height) / gridH) | 0;
+    const rowOff = sy * width;
+    const gRow = gy * gridW;
+    for (let gx = roiX0; gx < roiX1; gx++) {
+      const sx = ((gx * width) / gridW) | 0;
+      const off = (rowOff + sx) << 2;
+      const r = data[off];
+      const g = data[off + 1];
+      const b = data[off + 2];
+
+      const y = (77 * r + 150 * g + 29 * b) >> 8;
+      const cb = 128 + ((-43 * r - 85 * g + 128 * b) >> 8);
+      const cr = 128 + ((128 * r - 107 * g - 21 * b) >> 8);
+      if (y > 48 && y < 245 && r > b + 10 && r > ((g * 240) >> 8) && cb >= 77 && cb <= 129 && cr >= 134 && cr <= 176) {
+        rawMask[gRow + gx] = 1;
+      }
+    }
+  }
+
+  let borderSkin = 0;
+  let borderSamples = 0;
+  for (let gy = 1; gy < 5; gy++) {
+    const sy = ((gy * height) / gridH) | 0;
+    for (let gx = 4; gx < gridW - 4; gx += 2) {
+      const sx = ((gx * width) / gridW) | 0;
+      const off = (sy * width + sx) << 2;
+      const r = data[off];
+      const g = data[off + 1];
+      const b = data[off + 2];
+      const y = (77 * r + 150 * g + 29 * b) >> 8;
+      const cb = 128 + ((-43 * r - 85 * g + 128 * b) >> 8);
+      const cr = 128 + ((128 * r - 107 * g - 21 * b) >> 8);
+      borderSamples++;
+      if (y > 48 && r > b + 10 && cb >= 77 && cb <= 129 && cr >= 134 && cr <= 176) borderSkin++;
+    }
+  }
+
   let skinCount = 0;
-  let sumX = 0;
-  let sumY = 0;
+  let leftHalfSkin = 0;
+  let rightHalfSkin = 0;
   let minX = gridW;
   let maxX = 0;
   let minY = gridH;
   let maxY = 0;
 
-  for (let gy = 4; gy < gridH - 4; gy++) {
-    const sy = Math.floor((gy / gridH) * height);
-    for (let gx = 4; gx < gridW - 4; gx++) {
-      const sx = Math.floor((gx / gridW) * width);
-      const off = (sy * width + sx) * 4;
-      const r = data[off];
-      const g = data[off + 1];
-      const b = data[off + 2];
-
-      // YCbCr skin-tone chrominance segmentation
-      const y = 0.299 * r + 0.587 * g + 0.114 * b;
-      const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
-      const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-      const isSkin = y > 45 && cb >= 75 && cb <= 132 && cr >= 132 && cr <= 178 && r > g * 0.95 && r > b;
-      if (isSkin) {
-        mask[gy * gridW + gx] = 1;
+  for (let gy = roiY0 + 1; gy < roiY1 - 1; gy++) {
+    const gRow = gy * gridW;
+    for (let gx = roiX0 + 1; gx < roiX1 - 1; gx++) {
+      if (!rawMask[gRow + gx]) continue;
+      let neighbors = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const nRow = (gy + dy) * gridW;
+        for (let dx = -1; dx <= 1; dx++) neighbors += rawMask[nRow + gx + dx];
+      }
+      if (neighbors >= 5) {
+        mask[gRow + gx] = 1;
         skinCount++;
-        sumX += gx;
-        sumY += gy;
+        if (gx < 24) leftHalfSkin++;
+        else rightHalfSkin++;
         if (gx < minX) minX = gx;
         if (gx > maxX) maxX = gx;
         if (gy < minY) minY = gy;
@@ -277,8 +325,13 @@ export function analyzeJpegBase64(imageB64, category, prevPts) {
     }
   }
 
-  const coverage = skinCount / (gridW * gridH);
-  if (coverage < 0.025 || maxX <= minX + 4 || maxY <= minY + 4) {
+  const coverage = skinCount / roiArea;
+  const bw = Math.max(maxX - minX, 1);
+  const bh = Math.max(maxY - minY, 1);
+  const solidity = (bw * bh) > 0 ? skinCount / (bw * bh) : 0;
+  const topWallCover = borderSamples > 0 && borderSkin / borderSamples > 0.72 && coverage > 0.65;
+
+  if (skinCount < 65 || coverage < 0.055 || coverage > 0.82 || topWallCover || solidity < 0.22 || bw < 5 || bh < 6) {
     return {
       sign: 'NO_HAND_DETECTED',
       confidence: 0,
@@ -287,59 +340,117 @@ export function analyzeJpegBase64(imageB64, category, prevPts) {
       inference_mode: 'VERCEL_CLOUD_ISL_154',
       candidates: [],
       landmarks: [],
-      message: 'No hand detected in frame. Place your hand in clear lighting.',
+      message: 'No hand detected — place your hand inside the green box.',
     };
   }
 
-  // Count distinct upper finger columns across 5 horizontal slices of top half
-  const bw = Math.max(maxX - minX, 1);
-  const bh = Math.max(maxY - minY, 1);
-  const topBandY = minY + Math.floor(bh * 0.42);
-  const zoneActive = [0, 0, 0, 0, 0];
-  for (let z = 0; z < 5; z++) {
-    const zx0 = minX + Math.floor((z / 5) * bw);
-    const zx1 = minX + Math.floor(((z + 1) / 5) * bw);
+  const twoHandsDetected = bw > 22 && leftHalfSkin > skinCount * 0.28 && rightHalfSkin > skinCount * 0.28;
+
+  let bestRowY = Math.floor(minY + bh * 0.68);
+  let bestRowWidth = 0;
+  for (let gy = minY + Math.floor(bh * 0.45); gy <= Math.min(maxY, minY + Math.floor(bh * 0.88)); gy++) {
+    const gRow = gy * gridW;
     let hits = 0;
-    let total = 0;
-    for (let gy = minY; gy <= topBandY; gy++) {
-      for (let gx = zx0; gx <= zx1; gx++) {
-        total++;
-        if (mask[gy * gridW + gx]) hits++;
-      }
+    for (let gx = minX; gx <= maxX; gx++) hits += mask[gRow + gx];
+    if (hits > bestRowWidth) {
+      bestRowWidth = hits;
+      bestRowY = gy;
     }
-    zoneActive[z] = total > 0 && hits / total > 0.22 ? 1 : 0;
+  }
+
+  let pxSum = 0;
+  let pxCnt = 0;
+  for (let gx = minX; gx <= maxX; gx++) {
+    if (mask[bestRowY * gridW + gx]) {
+      pxSum += gx;
+      pxCnt++;
+    }
+  }
+  const palmGx = pxCnt > 0 ? pxSum / pxCnt : (minX + maxX) * 0.5;
+  const palmGy = bestRowY;
+  const palmRad = Math.max(bestRowWidth * 0.55, bh * 0.22, 3.0);
+
+  const numRays = 25;
+  const rayReach = new Float32Array(numRays);
+  for (let i = 0; i < numRays; i++) {
+    const angle = ((-165 + (i * 150) / (numRays - 1)) * Math.PI) / 180;
+    const cosA = Math.cos(angle);
+    const sinA = Math.sin(angle);
+    let maxD = 0;
+    for (let r = 1; r <= Math.ceil(Math.max(bw, bh) * 1.1); r++) {
+      const px = Math.round(palmGx + cosA * r);
+      const py = Math.round(palmGy + sinA * r);
+      if (px < roiX0 || px >= roiX1 || py < roiY0 || py >= roiY1) break;
+      if (mask[py * gridW + px]) maxD = r;
+    }
+    rayReach[i] = maxD;
+  }
+
+  const thresh = palmRad * 1.42;
+  const peaks = [];
+  let inPeak = false;
+  let peakIdx = 0;
+  let peakVal = 0;
+  for (let i = 0; i < numRays; i++) {
+    if (rayReach[i] >= thresh) {
+      if (!inPeak) {
+        inPeak = true;
+        peakIdx = i;
+        peakVal = rayReach[i];
+      } else if (rayReach[i] > peakVal) {
+        peakVal = rayReach[i];
+        peakIdx = i;
+      }
+    } else if (inPeak) {
+      peaks.push(peakIdx);
+      inPeak = false;
+    }
+  }
+  if (inPeak) peaks.push(peakIdx);
+
+  const active = [0, 0, 0, 0, 0];
+  if (peaks.length >= 5) active.fill(1);
+  else if (peaks.length === 4) active[1] = active[2] = active[3] = active[4] = 1;
+  else if (peaks.length === 3) active[0] = active[1] = active[2] = 1;
+  else if (peaks.length === 2) {
+    if (Math.abs(peaks[1] - peaks[0]) >= 12) active[0] = active[4] = 1;
+    else active[1] = active[2] = 1;
+  } else if (peaks.length === 1) {
+    if (peaks[0] <= 5) active[0] = 1;
+    else active[1] = 1;
   }
 
   const nx0 = minX / gridW;
   const nx1 = maxX / gridW;
   const ny0 = minY / gridH;
   const ny1 = maxY / gridH;
-  const cx = (nx0 + nx1) / 2;
-  const wy = ny1 - (ny1 - ny0) * 0.1;
+  const cx = palmGx / gridW;
+  const wy = Math.min(0.92, ny1 - (ny1 - ny0) * 0.08);
 
-  const mkFinger = (mx, active) => {
-    const tipY = active ? ny0 + (ny1 - ny0) * 0.08 : ny0 + (ny1 - ny0) * 0.62;
+  const mkFinger = (mx, isUp) => {
+    const tipY = isUp ? ny0 + (ny1 - ny0) * 0.08 : ny0 + (ny1 - ny0) * 0.62;
     const pipY = ny0 + (ny1 - ny0) * 0.48;
     return [
       [mx, ny0 + (ny1 - ny0) * 0.56],
       [mx, pipY],
-      [mx, (pipY + tipY) / 2],
+      [mx, (pipY + tipY) * 0.5],
       [mx, tipY],
     ];
   };
 
-  const thumb = zoneActive[0]
-    ? [[cx - bw / gridW * 0.35, wy - 0.05], [cx - bw / gridW * 0.45, wy - 0.14], [cx - bw / gridW * 0.5, wy - 0.2], [nx0, ny0 + (ny1 - ny0) * 0.35]]
-    : [[cx - bw / gridW * 0.2, wy - 0.05], [cx - bw / gridW * 0.15, wy - 0.1], [cx, wy - 0.14], [cx + 0.02, wy - 0.16]];
+  const bwNorm = bw / gridW;
+  const thumb = active[0]
+    ? [[cx - bwNorm * 0.35, wy - 0.05], [cx - bwNorm * 0.45, wy - 0.14], [cx - bwNorm * 0.5, wy - 0.2], [nx0, ny0 + (ny1 - ny0) * 0.35]]
+    : [[cx - bwNorm * 0.2, wy - 0.05], [cx - bwNorm * 0.15, wy - 0.1], [cx, wy - 0.14], [cx + 0.02, wy - 0.16]];
 
   const pts = [
     [cx, wy],
     ...thumb,
-    ...mkFinger(nx0 + (nx1 - nx0) * 0.28, zoneActive[1]),
-    ...mkFinger(nx0 + (nx1 - nx0) * 0.45, zoneActive[2]),
-    ...mkFinger(nx0 + (nx1 - nx0) * 0.62, zoneActive[3]),
-    ...mkFinger(nx0 + (nx1 - nx0) * 0.80, zoneActive[4]),
+    ...mkFinger(nx0 + (nx1 - nx0) * 0.28, active[1]),
+    ...mkFinger(nx0 + (nx1 - nx0) * 0.45, active[2]),
+    ...mkFinger(nx0 + (nx1 - nx0) * 0.62, active[3]),
+    ...mkFinger(nx0 + (nx1 - nx0) * 0.8, active[4]),
   ];
 
-  return matchFromLandmarks(pts, category, prevPts);
+  return matchFromLandmarks(pts, category, prevPts, twoHandsDetected);
 }

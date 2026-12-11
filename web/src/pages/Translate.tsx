@@ -39,6 +39,7 @@ import {
   ONLINE_BACKEND_URL,
 } from '../services/api';
 import { BackendHealthResponse, PredictionResponse } from '../types';
+import { analyzeWebCanvasImageData, resetWebBackgroundBaseline } from '../services/webVision';
 
 const HAND_CONNECTIONS: [number, number][] = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -56,6 +57,8 @@ export const Translate: React.FC = () => {
   const { settings, updateSettings, addTranslationRecord } = useAuth();
 
   const [cameraSource, setCameraSource] = useState<CameraSource>('webcam');
+  const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('user');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
   const [cameraState, setCameraState] = useState<CameraState>('idle');
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -96,6 +99,9 @@ export const Translate: React.FC = () => {
   const lastPhoneFrameIdRef = useRef<number>(0);
   const datasetIndexRef = useRef<number>(0);
   const backendAvailableRef = useRef<boolean>(false);
+  const selectedCategoryRef = useRef<string>('All');
+  const prevLandmarksRef = useRef<[number, number][] | null>(null);
+  const needsBgCalRef = useRef<boolean>(true);
   const settingsRef = useRef(settings);
   const stableSignRef = useRef<{ sign: string; count: number; lastSpokenAt: number }>({
     sign: '',
@@ -111,6 +117,10 @@ export const Translate: React.FC = () => {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  useEffect(() => {
+    selectedCategoryRef.current = selectedCategory;
+  }, [selectedCategory]);
 
   useEffect(() => {
     return () => {
@@ -327,11 +337,14 @@ export const Translate: React.FC = () => {
   const startWebcamLoop = useCallback(() => {
     if (intervalRef.current) clearTimeout(intervalRef.current);
     loopActiveRef.current = true;
+    resetWebBackgroundBaseline();
+    needsBgCalRef.current = true;
+    prevLandmarksRef.current = null;
 
     const tick = async () => {
       if (!loopActiveRef.current) return;
 
-      if (streamRef.current && videoRef.current && backendAvailableRef.current && !inFlightRef.current) {
+      if (streamRef.current && videoRef.current && !inFlightRef.current) {
         const video = videoRef.current;
         if (video.readyState >= 2 && video.videoWidth > 0) {
           let canvas = captureCanvasRef.current;
@@ -340,17 +353,35 @@ export const Translate: React.FC = () => {
             captureCanvasRef.current = canvas;
           }
 
-          canvas.width = 224;
-          canvas.height = 168;
-          const ctx = canvas.getContext('2d');
+          canvas.width = 144;
+          canvas.height = 108;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
           if (ctx) {
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const imageBase64 = canvas.toDataURL('image/jpeg', 0.55);
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
 
             inFlightRef.current = true;
             try {
-              const res = await predictImage(imageBase64, settingsRef.current.backendUrl);
-              handlePredictionResponse(res);
+              if (needsBgCalRef.current) {
+                analyzeWebCanvasImageData(imgData, selectedCategoryRef.current, null, true);
+                needsBgCalRef.current = false;
+                setHandDetected(false);
+                setCurrentPrediction('READY');
+                setCurrentConfidence(0);
+              } else {
+                const res = analyzeWebCanvasImageData(
+                  imgData,
+                  selectedCategoryRef.current,
+                  prevLandmarksRef.current,
+                  false
+                );
+                if (res.hand_detected && res.landmarks && res.landmarks.length >= 21) {
+                  prevLandmarksRef.current = res.landmarks as [number, number][];
+                } else {
+                  prevLandmarksRef.current = null;
+                }
+                handlePredictionResponse(res);
+              }
             } catch (e) {
               console.error('Inference frame error:', e);
             } finally {
@@ -361,11 +392,11 @@ export const Translate: React.FC = () => {
       }
 
       if (loopActiveRef.current) {
-        intervalRef.current = setTimeout(tick, 140);
+        intervalRef.current = setTimeout(tick, 120);
       }
     };
 
-    intervalRef.current = setTimeout(tick, 50);
+    intervalRef.current = setTimeout(tick, 80);
   }, [handlePredictionResponse]);
 
   const startPhoneBridgeLoop = useCallback(() => {
@@ -452,9 +483,10 @@ export const Translate: React.FC = () => {
   }, [selectedDeviceId]);
 
   const startWebcam = useCallback(
-    async (deviceOverride?: string) => {
+    async (deviceOverride?: string, facingOverride?: 'user' | 'environment') => {
       stopAllStreams();
       setCameraSource('webcam');
+      const facingToUse = facingOverride ?? cameraFacing;
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraState('error');
@@ -477,8 +509,8 @@ export const Translate: React.FC = () => {
               { video: true, audio: false },
             ]
           : [
-              { video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false },
-              { video: { facingMode: 'user' }, audio: false },
+              { video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: facingToUse }, audio: false },
+              { video: { facingMode: facingToUse }, audio: false },
               { video: true, audio: false },
             ];
 
@@ -532,7 +564,7 @@ export const Translate: React.FC = () => {
         }
       }
     },
-    [announce, checkBackend, refreshDevices, selectedDeviceId, startWebcamLoop, stopAllStreams]
+    [announce, cameraFacing, checkBackend, refreshDevices, selectedDeviceId, startWebcamLoop, stopAllStreams]
   );
 
   const startScreenCapture = useCallback(async () => {
@@ -848,6 +880,32 @@ export const Translate: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left 2 Columns: Video / Phone / Live Hand Feed */}
         <div className="lg:col-span-2 space-y-4">
+          {/* 154-Sign Recognition Category Filter */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: 'All', label: 'All 154 Signs' },
+              { id: 'Basic', label: 'Numbers & Basics' },
+              { id: 'Emergency', label: 'Emergency' },
+              { id: 'Food', label: 'Food' },
+              { id: 'People', label: 'People' },
+              { id: 'Places', label: 'Places' },
+              { id: 'Phrases', label: 'Phrases' },
+            ].map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all ${
+                  selectedCategory === cat.id
+                    ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                    : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
           {/* Camera Source Tabs */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <button
@@ -1070,9 +1128,58 @@ export const Translate: React.FC = () => {
                     }`}
                   >
                     <Hand className="w-3.5 h-3.5" aria-hidden="true" />
-                    {handDetected ? '21 Landmarks Tracked' : 'Show Hand in Frame'}
+                    {handDetected ? 'Hand Detected (21 Joints)' : 'Place Hand Inside Box'}
                   </div>
+
+                  {cameraSource === 'webcam' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = cameraFacing === 'user' ? 'environment' : 'user';
+                          setCameraFacing(next);
+                          startWebcam(undefined, next);
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-blue-600/90 hover:bg-blue-500 border border-blue-400/40 text-white text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <RefreshCw className="w-3 h-3" aria-hidden="true" />
+                        {cameraFacing === 'user' ? 'Switch Back Cam' : 'Switch Front Cam'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          resetWebBackgroundBaseline();
+                          needsBgCalRef.current = true;
+                          setHandDetected(false);
+                          setCurrentPrediction('READY');
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold"
+                      >
+                        Reset Bg
+                      </button>
+                    </>
+                  )}
                 </div>
+
+                {/* Visual Place-Hand Box Guide */}
+                {cameraSource === 'webcam' && (
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute top-[14%] bottom-[16%] left-[18%] right-[18%] rounded-3xl border-2 flex items-end justify-center pb-2 transition-colors ${
+                      handDetected
+                        ? 'border-emerald-400 bg-emerald-500/5'
+                        : 'border-dashed border-slate-400/55'
+                    }`}
+                  >
+                    <span
+                      className={`px-2.5 py-0.5 rounded-md text-[10px] font-extrabold tracking-wider uppercase bg-slate-950/80 ${
+                        handDetected ? 'text-emerald-400' : 'text-slate-300'
+                      }`}
+                    >
+                      {handDetected ? 'HAND DETECTED' : 'PLACE HAND INSIDE BOX'}
+                    </span>
+                  </div>
+                )}
 
                 <div className="absolute bottom-4 left-4 right-4 bg-slate-950/85 backdrop-blur-md p-4 rounded-2xl border border-slate-800 flex items-center justify-between z-10">
                   <div aria-live="polite">

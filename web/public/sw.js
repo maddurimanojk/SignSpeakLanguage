@@ -1,4 +1,4 @@
-const CACHE_NAME = 'signspeak-ai-shell-v1';
+const CACHE_NAME = 'signspeak-ai-shell-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -32,7 +32,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/camera') ||
     url.pathname.startsWith('/session') ||
     url.pathname.startsWith('/feedback') ||
-    url.pathname.startsWith('/docs')
+    url.pathname.startsWith('/docs') ||
+    url.pathname.startsWith('/mediapipe')
   ) {
     return;
   }

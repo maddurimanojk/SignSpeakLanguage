@@ -116,7 +116,6 @@ export default function TranslateScreen() {
     setHandDetected(false);
     setPrediction(null);
     setLandmarkPoints([]);
-    setCameraReady(true);
     try {
       const sizes = await cameraRef.current?.getAvailablePictureSizesAsync();
       if (sizes && sizes.length > 0) {
@@ -136,6 +135,9 @@ export default function TranslateScreen() {
     } catch {
       // Device does not expose picture size list; proceed with default
     }
+    setTimeout(() => {
+      setCameraReady(true);
+    }, 350);
   };
 
   const handleRecalibrateBg = () => {

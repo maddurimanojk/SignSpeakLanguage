@@ -20,8 +20,20 @@ def _dist(a: Tuple[float, float], b: Tuple[float, float]) -> float:
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
 
+def _joint_straightness(
+    a: Tuple[float, float], b: Tuple[float, float], c: Tuple[float, float]
+) -> float:
+    v1x, v1y = b[0] - a[0], b[1] - a[1]
+    v2x, v2y = c[0] - b[0], c[1] - b[1]
+    m1 = math.hypot(v1x, v1y)
+    m2 = math.hypot(v2x, v2y)
+    if m1 < 1e-5 or m2 < 1e-5:
+        return 0.0
+    return (v1x * v2x + v1y * v2y) / (m1 * m2)
+
+
 def _derive_expected_pose(sign: Dict[str, Any]) -> Dict[str, Any]:
-    name = (sign.get("name") or "").lower()
+    name = (sign.get("name") or "").strip().lower()
     hint = f"{sign.get('gestureHint', '')} {sign.get('description', '')}".lower()
 
     two_hands = any(
@@ -30,9 +42,15 @@ def _derive_expected_pose(sign: Dict[str, Any]) -> Dict[str, Any]:
             "both palm",
             "both hand",
             "both fist",
+            "both index",
             "clap",
             "palm onto",
             "other palm",
+            "opposite palm",
+            "opposite open palm",
+            "opposite flat palm",
+            "opposite hand",
+            "opposite two",
             "together",
             "namaste",
             "hands face",
@@ -45,66 +63,150 @@ def _derive_expected_pose(sign: Dict[str, Any]) -> Dict[str, Any]:
         motion = "circle"
     elif "wave" in hint or "shake" in hint or "wiggle" in hint:
         motion = "wave"
-    elif "tap" in hint or "touch" in hint:
+    elif "tap" in hint or "touch" in hint or "nod" in hint:
         motion = "tap"
-    elif "raise" in hint or "upward" in hint or " up" in hint:
+    elif "raise" in hint or "upward" in hint or "rising" in hint:
         motion = "up"
-    elif "lower" in hint or "downward" in hint or " down" in hint:
+    elif "lower" in hint or "downward" in hint or "drop" in hint:
         motion = "down"
 
     orientation = "up"
-    if "point down" in hint or "downward" in hint or "palm down" in hint:
+    if "point down" in hint or "palm down" in hint or "palms downward" in hint or "pat downward" in hint:
         orientation = "down"
-    elif "sideways" in hint or "point left" in hint or "point right" in hint or "across" in hint:
+    elif "sideways" in hint or "point left" in hint or "point right" in hint or "point forward" in hint:
         orientation = "side"
 
-    # Canonical 5-finger signatures: [thumb, index, middle, ring, pinky] in {'up','bent','down','pinch'}
-    if name in ("0", "zero") or "zero" in name or "round o" in hint:
+    fingers: Tuple[str, str, str, str, str] = ("bent", "bent", "bent", "down", "down")
+    shape = "composite"
+    core_priority = 0
+
+    if name in ("number 0", "0", "zero") or "closed o" in hint:
         fingers = ("pinch", "pinch", "down", "down", "down")
         shape = "o_pinch"
-    elif name in ("1", "one") or ("one" in name and sign.get("category") == "Basic"):
+        core_priority = 10
+    elif name in ("number 1", "1", "one"):
         fingers = ("down", "up", "down", "down", "down")
         shape = "one_index"
-    elif name in ("2", "two") or ("two" in name and sign.get("category") == "Basic"):
+        core_priority = 10
+    elif name in ("number 2", "2", "two"):
         fingers = ("down", "up", "up", "down", "down")
         shape = "two_v"
-    elif name in ("3", "three") or ("three" in name and sign.get("category") == "Basic"):
+        core_priority = 10
+    elif name in ("number 3", "3", "three"):
         fingers = ("up", "up", "up", "down", "down")
         shape = "three"
-    elif name in ("4", "four") or ("four" in name and sign.get("category") == "Basic"):
+        core_priority = 10
+    elif name == "water":
+        fingers = ("down", "up", "up", "up", "down")
+        shape = "three_w"
+        core_priority = 10
+    elif name in ("number 4", "4", "four"):
         fingers = ("down", "up", "up", "up", "up")
         shape = "four"
-    elif name in ("5", "five") or ("five" in name and sign.get("category") == "Basic"):
+        core_priority = 10
+    elif name in ("number 5", "5", "five"):
         fingers = ("up", "up", "up", "up", "up")
         shape = "open_palm"
-    elif "thumb" in hint and "up" in hint:
+        core_priority = 10
+    elif name == "number 6":
+        fingers = ("pinch", "up", "up", "up", "pinch")
+        shape = "six_pinky_pinch"
+        core_priority = 10
+    elif name == "number 7":
+        fingers = ("pinch", "up", "up", "pinch", "up")
+        shape = "seven_ring_pinch"
+        core_priority = 10
+    elif name == "number 8":
+        fingers = ("pinch", "up", "pinch", "up", "up")
+        shape = "eight_middle_pinch"
+        core_priority = 10
+    elif name in ("number 9", "okay"):
+        fingers = ("pinch", "pinch", "up", "up", "up")
+        shape = "nine_ok_pinch"
+        core_priority = 10
+    elif name == "number 10":
         fingers = ("up", "down", "down", "down", "down")
         shape = "thumbs_up"
+        core_priority = 10
+    elif name == "help":
+        fingers = ("up", "down", "down", "down", "down")
+        shape = "thumbs_up"
+        core_priority = 9
+    elif name == "hello / namaste":
+        fingers = ("up", "up", "up", "up", "up")
+        shape = "open_palm"
+        motion = "wave"
+        core_priority = 10
+    elif name in ("sorry", "yes", "milk"):
+        fingers = ("down", "down", "down", "down", "down")
+        shape = "fist"
+        core_priority = 9 if name in ("sorry", "yes") else 7
+    elif name == "airport":
+        fingers = ("up", "up", "down", "down", "up")
+        shape = "ily_airplane"
+        core_priority = 9
+    elif name in ("call police", "phone / mobile", "call me", "why", "now", "today"):
+        fingers = ("up", "down", "down", "down", "up")
+        shape = "shaka_y"
+        core_priority = 8 if name in ("call police", "now") else 6
+    elif name == "stop":
+        fingers = ("up", "up", "up", "up", "up")
+        shape = "open_palm"
+        core_priority = 8
+    elif name in ("good", "thank you"):
+        fingers = ("up", "up", "up", "up", "up")
+        shape = "open_palm"
+        core_priority = 7
+    elif name == "bad":
+        fingers = ("up", "up", "up", "up", "up")
+        orientation = "down"
+        shape = "flat_down"
+        core_priority = 8
+    elif name == "no":
+        fingers = ("pinch", "pinch", "pinch", "down", "down")
+        shape = "pinch"
+        core_priority = 7
+    elif name in ("food / eat", "tea", "number 20", "write"):
+        fingers = ("pinch", "pinch", "pinch", "down", "down")
+        shape = "pinch"
+        core_priority = 9 if name == "food / eat" else 7
+    elif "thumb up" in hint or ("thumb" in hint and "up" in hint):
+        fingers = ("up", "down", "down", "down", "down")
+        shape = "thumbs_up"
+        core_priority = 6
     elif "thumb" in hint and "down" in hint:
         fingers = ("up", "down", "down", "down", "down")
         orientation = "down"
         shape = "thumbs_down"
-    elif "pinky" in hint or "phone" in name or "call" in name or "water" in name or "drink" in name:
+        core_priority = 6
+    elif "y-hand" in hint or "y shape" in hint or "pinky" in hint:
         fingers = ("up", "down", "down", "down", "up")
-        shape = "shaka_phone"
+        shape = "shaka_y"
+        core_priority = 5
     elif "fist" in hint or "closed hand" in hint:
         fingers = ("down", "down", "down", "down", "down")
         shape = "fist"
-    elif "pinch" in hint or "eat" in hint or "food" in name or "rice" in name or "salt" in name:
+        core_priority = 6
+    elif "pinch" in hint:
         fingers = ("pinch", "pinch", "pinch", "down", "down")
         shape = "pinch"
-    elif "two finger" in hint or "peace" in hint or "walk" in hint or "look" in hint or "see" in name:
+        core_priority = 6
+    elif "two finger" in hint or "v shape" in hint or "v-fingers" in hint or "v-shaped" in hint:
         fingers = ("down", "up", "up", "down", "down")
         shape = "two_v"
-    elif "index" in hint or "point" in hint:
+        core_priority = 5
+    elif "index finger" in hint or "point index" in hint:
         fingers = ("down", "up", "down", "down", "down")
         shape = "one_index"
-    elif "cup" in hint or "claw" in hint or "c-shape" in hint:
+        core_priority = 5
+    elif "open palm" in hint or "flat palm" in hint or "flat hand" in hint or "all five" in hint:
+        fingers = ("up", "up", "up", "up", "up")
+        shape = "flat_down" if orientation == "down" else "open_palm"
+        core_priority = 4
+    elif "cup" in hint or "claw" in hint or "c-shape" in hint or "c-hand" in hint:
         fingers = ("up", "bent", "bent", "bent", "bent")
         shape = "cupped"
-    else:
-        fingers = ("up", "up", "up", "up", "up")
-        shape = "open_palm"
+        core_priority = 5
 
     return {
         "fingers": fingers,
@@ -112,6 +214,7 @@ def _derive_expected_pose(sign: Dict[str, Any]) -> Dict[str, Any]:
         "two_hands": two_hands,
         "motion": motion,
         "orientation": orientation,
+        "core_priority": core_priority,
     }
 
 
@@ -130,13 +233,14 @@ def extract_hand_descriptor(
     index_mcp, middle_mcp, ring_mcp, pinky_mcp = pts[5], pts[9], pts[13], pts[17]
     palm_size = max(_dist(wrist, middle_mcp), 1e-4)
 
-    # Finger extension ratios relative to wrist -> PIP vs wrist -> TIP
+    # Finger extension ratios relative to wrist -> PIP vs wrist -> TIP + joint bend cosine
     def finger_state(mcp_idx: int, pip_idx: int, tip_idx: int) -> str:
         d_pip = _dist(wrist, pts[pip_idx])
         d_tip = _dist(wrist, pts[tip_idx])
-        if d_tip > d_pip * 1.13 and d_tip > palm_size * 1.25:
+        cos_bend = _joint_straightness(pts[mcp_idx], pts[pip_idx], pts[tip_idx])
+        if d_tip > d_pip * 1.1 and d_tip > palm_size * 1.18 and cos_bend > 0.25:
             return "up"
-        if d_tip >= d_pip * 0.94:
+        if d_tip >= d_pip * 0.9 and cos_bend > -0.25:
             return "bent"
         return "down"
 
@@ -145,20 +249,38 @@ def extract_hand_descriptor(
     ring_s = finger_state(13, 14, 16)
     pinky_s = finger_state(17, 18, 20)
 
-    # Thumb state: extended outward vs pinched to index/middle vs tucked
+    # Thumb state: extended outward vs pinched to any fingertip vs tucked
     thumb_tip = pts[4]
     pinch_index = _dist(thumb_tip, pts[8]) / palm_size
     pinch_middle = _dist(thumb_tip, pts[12]) / palm_size
+    pinch_ring = _dist(thumb_tip, pts[16]) / palm_size
+    pinch_pinky = _dist(thumb_tip, pts[20]) / palm_size
     thumb_reach = _dist(thumb_tip, pinky_mcp) / palm_size
     thumb_out_index = _dist(thumb_tip, index_mcp) / palm_size
+    thumb_straight = _joint_straightness(pts[1], pts[2], pts[4])
 
-    if pinch_index < 0.42 or pinch_middle < 0.45:
+    active_pinch_target: Optional[str] = None
+    if pinch_pinky < 0.42 and pinky_s != "down" and index_s == "up" and middle_s == "up" and ring_s == "up":
         thumb_s = "pinch"
-        if pinch_index < 0.42 and index_s != "down":
-            index_s = "pinch"
-        if pinch_middle < 0.45 and middle_s == "bent":
-            middle_s = "pinch"
-    elif thumb_reach > 1.05 or thumb_out_index > 0.65:
+        active_pinch_target = "pinky"
+        pinky_s = "pinch"
+    elif pinch_ring < 0.42 and ring_s != "down" and index_s == "up" and middle_s == "up" and pinky_s == "up":
+        thumb_s = "pinch"
+        active_pinch_target = "ring"
+        ring_s = "pinch"
+    elif pinch_middle < 0.42 and middle_s != "down" and index_s == "up" and ring_s == "up" and pinky_s == "up":
+        thumb_s = "pinch"
+        active_pinch_target = "middle"
+        middle_s = "pinch"
+    elif pinch_index < 0.42 and index_s != "down" and middle_s == "up" and ring_s == "up" and pinky_s == "up":
+        thumb_s = "pinch"
+        active_pinch_target = "index"
+        index_s = "pinch"
+    elif pinch_index < 0.34 and index_s != "up" and middle_s != "up" and ring_s == "down" and pinky_s == "down":
+        thumb_s = "pinch"
+        active_pinch_target = "index"
+        index_s = "pinch"
+    elif (thumb_reach > 1.02 or thumb_out_index > 0.62) and thumb_straight > 0.15:
         thumb_s = "up"
     else:
         thumb_s = "down"
@@ -194,10 +316,46 @@ def extract_hand_descriptor(
 
     fingers = (thumb_s, index_s, middle_s, ring_s, pinky_s)
     up_count = sum(1 for f in (index_s, middle_s, ring_s, pinky_s) if f == "up")
+    if thumb_s == "up" and up_count == 0 and pinky_s == "down":
+        detected_shape = "thumbs_down" if orientation == "down" else "thumbs_up"
+    elif up_count == 0 and thumb_s == "down" and active_pinch_target is None:
+        detected_shape = "fist"
+    elif active_pinch_target == "pinky" and index_s == "up" and middle_s == "up" and ring_s == "up":
+        detected_shape = "six_pinky_pinch"
+    elif active_pinch_target == "ring" and index_s == "up" and middle_s == "up" and pinky_s == "up":
+        detected_shape = "seven_ring_pinch"
+    elif active_pinch_target == "middle" and index_s == "up" and ring_s == "up" and pinky_s == "up":
+        detected_shape = "eight_middle_pinch"
+    elif active_pinch_target == "index" and middle_s == "up" and ring_s == "up" and pinky_s == "up":
+        detected_shape = "nine_ok_pinch"
+    elif thumb_s == "pinch" and middle_s == "down" and ring_s == "down" and pinky_s == "down" and pinch_middle >= 0.46:
+        detected_shape = "o_pinch"
+    elif thumb_s == "pinch":
+        detected_shape = "pinch"
+    elif index_s == "up" and middle_s == "down" and ring_s == "down" and pinky_s == "down" and thumb_s == "down":
+        detected_shape = "one_index"
+    elif index_s == "up" and middle_s == "up" and ring_s == "down" and pinky_s == "down" and thumb_s == "down":
+        detected_shape = "two_v"
+    elif thumb_s == "up" and index_s == "up" and middle_s == "up" and ring_s == "down" and pinky_s == "down":
+        detected_shape = "three"
+    elif thumb_s == "down" and index_s == "up" and middle_s == "up" and ring_s == "up" and pinky_s == "down":
+        detected_shape = "three_w"
+    elif thumb_s == "down" and up_count == 4:
+        detected_shape = "four"
+    elif thumb_s == "up" and up_count == 4:
+        detected_shape = "flat_down" if orientation == "down" else "open_palm"
+    elif thumb_s == "up" and index_s == "down" and middle_s == "down" and ring_s == "down" and pinky_s == "up":
+        detected_shape = "shaka_y"
+    elif thumb_s == "up" and index_s == "up" and middle_s == "down" and ring_s == "down" and pinky_s == "up":
+        detected_shape = "ily_airplane"
+    else:
+        detected_shape = "composite"
+
     pose_name = _describe_shape(fingers, len(hands_landmarks) >= 2, orientation, motion)
 
     return {
         "fingers": fingers,
+        "detected_shape": detected_shape,
         "up_count": up_count,
         "spread": spread,
         "orientation": orientation,
@@ -275,19 +433,19 @@ def match_isl154_from_landmarks(
     for idx, (sign_item, prof) in enumerate(pool):
         exp_f = prof["fingers"]
         # Weighted finger agreement (thumb/index/pinky carry strong semantic signal)
-        weights = (1.1, 1.5, 1.2, 1.0, 1.3)
+        weights = (1.15, 1.5, 1.25, 1.05, 1.35)
         finger_score = 0.0
         for w, of, ef in zip(weights, obs_f, exp_f):
             if of == ef:
                 finger_score += w
-            elif (of == "bent" and ef in ("up", "down")) or (ef == "bent" and of in ("up", "down")):
-                finger_score += w * 0.45
+            elif of == "bent" or ef == "bent":
+                finger_score += w * 0.4
         score = finger_score / sum(weights)
 
         if prof["two_hands"] == desc["two_hands"]:
             score += 0.14
         elif prof["two_hands"] and not desc["two_hands"]:
-            score -= 0.08
+            score -= 0.12
 
         if prof["orientation"] == desc["orientation"]:
             score += 0.08
@@ -295,51 +453,49 @@ def match_isl154_from_landmarks(
         if desc["motion"] != "steady":
             if prof["motion"] == desc["motion"]:
                 score += 0.14
-            elif prof["motion"] != "steady":
-                score += 0.04
 
-        # Exact semantic shape priority & zone matching (stable, deterministic, zero jitter)
-        if prof["shape"] == "thumbs_up" and desc["fingers"] == ("up", "down", "down", "down", "down") and desc["orientation"] != "down":
-            score += 0.22 if sign_item["name"] in ("Yes", "Good") else 0.12
-        elif prof["shape"] == "thumbs_down" and desc["fingers"] == ("up", "down", "down", "down", "down") and desc["orientation"] == "down":
-            score += 0.22 if sign_item["name"] in ("No", "Bad") else 0.12
-        elif prof["shape"] == "shaka_phone" and desc["fingers"][0] == "up" and desc["fingers"][4] == "up" and desc["fingers"][1] == "down":
-            score += 0.22 if sign_item["name"] in ("Water", "Phone / Mobile", "Call Me", "Drink") else 0.10
-        elif prof["shape"] == "o_pinch" and desc["fingers"][0] == "pinch" and desc["fingers"][1] == "pinch" and desc["fingers"][2] == "down":
-            score += 0.20 if "zero" in sign_item["name"].lower() or sign_item["name"] == "0" else 0.08
-        elif prof["shape"] == "pinch" and desc["fingers"][0] == "pinch":
-            score += 0.20 if sign_item["name"] in ("Food / Eat", "Rice", "Tea", "Hungry") else 0.10
-        elif prof["shape"] == "one_index" and desc["up_count"] == 1 and desc["fingers"][1] == "up":
-            score += 0.20 if "one" in sign_item["name"].lower() or sign_item["name"] in ("1", "Wait", "I / Me") else 0.08
-        elif prof["shape"] == "two_v" and desc["up_count"] == 2 and desc["fingers"][1] == "up" and desc["fingers"][2] == "up":
-            score += 0.20 if "two" in sign_item["name"].lower() or sign_item["name"] in ("2", "Walk", "Look / Watch") else 0.08
-        elif prof["shape"] == "three" and desc["fingers"] == ("up", "up", "up", "down", "down"):
-            score += 0.22 if "three" in sign_item["name"].lower() or sign_item["name"] == "3" else 0.08
-        elif prof["shape"] == "four" and desc["fingers"] == ("down", "up", "up", "up", "up"):
-            score += 0.22 if "four" in sign_item["name"].lower() or sign_item["name"] == "4" else 0.08
-        elif prof["shape"] == "open_palm" and desc["fingers"] == ("up", "up", "up", "up", "up"):
-            if desc["two_hands"] and prof["two_hands"]:
-                score += 0.22 if sign_item["name"] in ("Hello / Namaste", "Home", "Hospital", "Help") else 0.14
-            elif desc["motion"] == "wave" and prof["motion"] == "wave":
-                score += 0.20 if sign_item["name"] in ("Hello / Namaste", "Bye / Goodbye") else 0.12
-            elif desc["spread"] == "wide" and sign_item["name"] in ("Five", "5", "Stop", "Father", "Mother"):
-                score += 0.18
-        elif prof["shape"] == "fist" and desc["up_count"] == 0 and desc["fingers"][0] != "up":
-            score += 0.18 if sign_item["name"] in ("Sorry", "Help", "Zero", "0", "Strong / Pain") else 0.08
+        detected_shape = desc["detected_shape"]
+        if prof["shape"] == detected_shape:
+            score += 0.35 + prof.get("core_priority", 0) * 0.025
+            if detected_shape == "open_palm":
+                if desc["two_hands"] and sign_item["name"] == "Hello / Namaste":
+                    score += 0.25
+                elif desc["motion"] == "wave" and sign_item["name"] == "Hello / Namaste":
+                    score += 0.25
+                elif not desc["two_hands"] and desc["motion"] != "wave" and sign_item["name"] == "Number 5":
+                    score += 0.22
+            elif detected_shape == "fist":
+                if desc["motion"] == "circle" and sign_item["name"] == "Sorry":
+                    score += 0.22
+                elif sign_item["name"] == "Yes":
+                    score += 0.18
+            elif detected_shape == "thumbs_up":
+                if desc["two_hands"] and sign_item["name"] == "Help":
+                    score += 0.28
+                elif not desc["two_hands"] and sign_item["name"] == "Number 10":
+                    score += 0.20
+            elif detected_shape == "nine_ok_pinch":
+                if cat_filter.lower() == "basic" and sign_item["name"] == "Number 9":
+                    score += 0.20
+                elif sign_item["name"] == "Okay":
+                    score += 0.18
+        elif prof["shape"] == "composite":
+            score -= 0.12
 
         zone_bonus = 0.04 if (desc["wrist_y"] < 0.42 and any(k in sign_item.get("gestureHint", "").lower() for k in ("chin", "mouth", "forehead", "head", "ear", "cheek"))) else 0.0
-        final_score = min(0.97, max(0.55, 0.56 + score * 0.30 + zone_bonus))
-        scored.append((round(final_score, 3), sign_item))
+        raw_rank = score + zone_bonus
+        final_score = min(0.98, max(0.55, 0.52 + raw_rank * 0.20))
+        scored.append((raw_rank, round(final_score, 3), sign_item))
 
     scored.sort(key=lambda item: item[0], reverse=True)
-    top_conf, top_sign = scored[0]
+    _, top_conf, top_sign = scored[0]
     top_candidates = [
         {
             "sign": item["name"],
             "category": item["category"],
             "confidence": round(conf, 3),
         }
-        for conf, item in scored[:6]
+        for _, conf, item in scored[:6]
     ]
 
     return {

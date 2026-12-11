@@ -39,7 +39,13 @@ import {
   ONLINE_BACKEND_URL,
 } from '../services/api';
 import { BackendHealthResponse, PredictionResponse } from '../types';
-import { analyzeWebCanvasImageData, resetWebBackgroundBaseline } from '../services/webVision';
+import {
+  analyzeWebCanvasImageData,
+  detectWebStaticImage,
+  detectWebVideoFrame,
+  initWebHandLandmarker,
+  resetWebBackgroundBaseline,
+} from '../services/webVision';
 
 const HAND_CONNECTIONS: [number, number][] = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -340,6 +346,7 @@ export const Translate: React.FC = () => {
     resetWebBackgroundBaseline();
     needsBgCalRef.current = true;
     prevLandmarksRef.current = null;
+    void initWebHandLandmarker();
 
     const tick = async () => {
       if (!loopActiveRef.current) return;
@@ -347,56 +354,73 @@ export const Translate: React.FC = () => {
       if (streamRef.current && videoRef.current && !inFlightRef.current) {
         const video = videoRef.current;
         if (video.readyState >= 2 && video.videoWidth > 0) {
-          let canvas = captureCanvasRef.current;
-          if (!canvas) {
-            canvas = document.createElement('canvas');
-            captureCanvasRef.current = canvas;
-          }
+          inFlightRef.current = true;
+          try {
+            const mpRes = await detectWebVideoFrame(
+              video,
+              selectedCategoryRef.current,
+              prevLandmarksRef.current
+            );
 
-          canvas.width = 144;
-          canvas.height = 108;
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          if (ctx) {
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-            inFlightRef.current = true;
-            try {
-              if (needsBgCalRef.current) {
-                analyzeWebCanvasImageData(imgData, selectedCategoryRef.current, null, true);
-                needsBgCalRef.current = false;
-                setHandDetected(false);
-                setCurrentPrediction('READY');
-                setCurrentConfidence(0);
+            if (mpRes !== null) {
+              needsBgCalRef.current = false;
+              if (mpRes.hand_detected && mpRes.landmarks && mpRes.landmarks.length >= 21) {
+                prevLandmarksRef.current = mpRes.landmarks as [number, number][];
               } else {
-                const res = analyzeWebCanvasImageData(
-                  imgData,
-                  selectedCategoryRef.current,
-                  prevLandmarksRef.current,
-                  false
-                );
-                if (res.hand_detected && res.landmarks && res.landmarks.length >= 21) {
-                  prevLandmarksRef.current = res.landmarks as [number, number][];
-                } else {
-                  prevLandmarksRef.current = null;
-                }
-                handlePredictionResponse(res);
+                prevLandmarksRef.current = null;
               }
-            } catch (e) {
-              console.error('Inference frame error:', e);
-            } finally {
-              inFlightRef.current = false;
+              handlePredictionResponse(mpRes);
+            } else {
+              // Fallback canvas pixel vision only if MediaPipe WASM/WebGL is unavailable
+              let canvas = captureCanvasRef.current;
+              if (!canvas) {
+                canvas = document.createElement('canvas');
+                captureCanvasRef.current = canvas;
+              }
+
+              canvas.width = 160;
+              canvas.height = 120;
+              const ctx = canvas.getContext('2d', { willReadFrequently: true });
+              if (ctx) {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+                if (needsBgCalRef.current) {
+                  analyzeWebCanvasImageData(imgData, selectedCategoryRef.current, null, true);
+                  needsBgCalRef.current = false;
+                  setHandDetected(false);
+                  setCurrentPrediction('READY');
+                  setCurrentConfidence(0);
+                } else {
+                  const res = analyzeWebCanvasImageData(
+                    imgData,
+                    selectedCategoryRef.current,
+                    prevLandmarksRef.current,
+                    false
+                  );
+                  if (res.hand_detected && res.landmarks && res.landmarks.length >= 21) {
+                    prevLandmarksRef.current = res.landmarks as [number, number][];
+                  } else {
+                    prevLandmarksRef.current = null;
+                  }
+                  handlePredictionResponse(res);
+                }
+              }
             }
+          } catch (e) {
+            console.error('Inference frame error:', e);
+          } finally {
+            inFlightRef.current = false;
           }
         }
       }
 
       if (loopActiveRef.current) {
-        intervalRef.current = setTimeout(tick, 120);
+        intervalRef.current = setTimeout(tick, 55);
       }
     };
 
-    intervalRef.current = setTimeout(tick, 80);
+    intervalRef.current = setTimeout(tick, 40);
   }, [handlePredictionResponse]);
 
   const startPhoneBridgeLoop = useCallback(() => {
@@ -709,8 +733,17 @@ export const Translate: React.FC = () => {
     const reader = new FileReader();
     reader.onload = async () => {
       const dataUrl = reader.result as string;
-      const res = await predictImage(dataUrl, settings.backendUrl);
-      handlePredictionResponse(res, true);
+      const img = new Image();
+      img.onload = async () => {
+        const localRes = await detectWebStaticImage(img, selectedCategoryRef.current);
+        if (localRes.hand_detected) {
+          handlePredictionResponse(localRes, true);
+          return;
+        }
+        const remoteRes = await predictImage(dataUrl, settings.backendUrl);
+        handlePredictionResponse(remoteRes || localRes, true);
+      };
+      img.src = dataUrl;
     };
     reader.readAsDataURL(file);
     e.target.value = '';
@@ -1024,7 +1057,7 @@ export const Translate: React.FC = () => {
             <canvas
               ref={overlayCanvasRef}
               aria-hidden="true"
-              className={`absolute inset-0 w-full h-full object-contain pointer-events-none ${isTranslating ? 'block' : 'hidden'}`}
+              className={`absolute inset-0 w-full h-full ${cameraSource === 'webcam' || cameraSource === 'screen' ? 'object-cover' : 'object-contain'} pointer-events-none ${isTranslating ? 'block' : 'hidden'}`}
             />
 
             {/* Idle / No Physical Webcam Screen */}

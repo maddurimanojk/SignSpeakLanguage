@@ -78,10 +78,20 @@ describe('On-Device 154-Sign Standalone Vision Engine', () => {
     const yes = matchIsl154OnDeviceFromLandmarks(makeHand(['thumb']));
 
     const distinct = new Set([one.sign, two.sign, five.sign, water.sign, yes.sign]);
-    expect(distinct.size).toBeGreaterThanOrEqual(4);
+    expect(one.sign).toBe('Number 1');
+    expect(two.sign).toBe('Number 2');
+    expect(five.sign).toBe('Number 5');
+    expect(distinct.size).toBe(5);
     expect(one.inference_mode).toBe('ON_DEVICE_VISION_154');
     expect(one.hand_detected).toBe(true);
     expect(one.candidates && one.candidates.length).toBeGreaterThanOrEqual(3);
+
+    const wSign = matchIsl154OnDeviceFromLandmarks(makeHand(['index', 'middle', 'ring']));
+    const fourSign = matchIsl154OnDeviceFromLandmarks(makeHand(['index', 'middle', 'ring', 'pinky']));
+    const fistSign = matchIsl154OnDeviceFromLandmarks(makeHand([]));
+    expect(wSign.sign).toBe('Water');
+    expect(fourSign.sign).toBe('Number 4');
+    expect(['Yes', 'Sorry']).toContain(fistSign.sign);
   });
 
   test('returns NO_HAND_DETECTED when no hand is kept in front of camera (dark room or warm wall)', () => {

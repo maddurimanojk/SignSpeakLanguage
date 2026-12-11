@@ -60,6 +60,7 @@ export default function TranslateScreen() {
   const sentenceBuilderRef = useRef<SentenceBuilder>(new SentenceBuilder());
   const backendUrlRef = useRef<string>(DEFAULT_ONLINE_URL);
   const prevLandmarksRef = useRef<[number, number][] | null>(null);
+  const lastCommittedSignRef = useRef<string>('');
   const cameraFacingRef = useRef<'front' | 'back'>('front');
   const inFlightRef = useRef<boolean>(false);
   const loopActiveRef = useRef<boolean>(false);
@@ -184,9 +185,11 @@ export default function TranslateScreen() {
         setStatusMessage(`Detected sign: ${res.sign}`);
 
         const debounceResult = debouncerRef.current.processPrediction(res);
-        if (debounceResult.shouldAdd) {
+        if (debounceResult.shouldAdd && debounceResult.sign !== lastCommittedSignRef.current) {
+          lastCommittedSignRef.current = debounceResult.sign;
           const updatedWords = sentenceBuilderRef.current.addWord(debounceResult.sign);
           setWords(updatedWords);
+          speakSentence(debounceResult.sign);
         }
       } else {
         setPrediction(null);
@@ -265,6 +268,7 @@ export default function TranslateScreen() {
   const handleClear = () => {
     const updated = sentenceBuilderRef.current.clear();
     setWords(updated);
+    lastCommittedSignRef.current = '';
     debouncerRef.current.reset();
     translationStartTimeRef.current = Date.now();
   };

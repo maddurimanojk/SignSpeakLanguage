@@ -109,9 +109,10 @@ export const Translate: React.FC = () => {
   const prevLandmarksRef = useRef<[number, number][] | null>(null);
   const needsBgCalRef = useRef<boolean>(true);
   const settingsRef = useRef(settings);
-  const stableSignRef = useRef<{ sign: string; count: number; lastSpokenAt: number }>({
+  const stableSignRef = useRef<{ sign: string; count: number; lastCommitted: string; lastSpokenAt: number }>({
     sign: '',
     count: 0,
+    lastCommitted: '',
     lastSpokenAt: 0,
   });
   const hadHandOverlayRef = useRef<boolean>(false);
@@ -288,21 +289,17 @@ export const Translate: React.FC = () => {
         const nextCount = prevStable.sign === res.sign ? prevStable.count + 1 : 1;
         stableSignRef.current = { ...prevStable, sign: res.sign, count: nextCount };
 
-        // Commit on 2 consecutive matching camera frames (or immediately for single-image/sample streams)
-        if (immediate || nextCount >= 2) {
-          setSentenceWords((prev) => {
-            if (prev.length === 0 || prev[prev.length - 1] !== res.sign) {
-              const updated = [...prev, res.sign];
-              const now = Date.now();
-              if (settingsRef.current.autoSpeak && now - stableSignRef.current.lastSpokenAt > 750) {
-                stableSignRef.current.lastSpokenAt = now;
-                speakText(res.sign);
-              }
-              announce(`Detected sign ${res.sign} with ${Math.round(res.confidence * 100)} percent confidence`);
-              return updated;
-            }
-            return prev;
-          });
+        // Commit & speak only once per sign until the gesture changes to a different sign
+        if ((immediate || nextCount >= 2) && res.sign !== stableSignRef.current.lastCommitted) {
+          stableSignRef.current.lastCommitted = res.sign;
+          setSentenceWords((prev) =>
+            prev.length === 0 || prev[prev.length - 1] !== res.sign ? [...prev, res.sign] : prev
+          );
+          if (settingsRef.current.autoSpeak) {
+            stableSignRef.current.lastSpokenAt = Date.now();
+            speakText(res.sign);
+          }
+          announce(`Detected sign ${res.sign} with ${Math.round(res.confidence * 100)} percent confidence`);
         }
       } else if (!detected) {
         stableSignRef.current = { ...stableSignRef.current, sign: '', count: 0 };
@@ -319,7 +316,7 @@ export const Translate: React.FC = () => {
 
   const stopAllStreams = useCallback(() => {
     loopActiveRef.current = false;
-    stableSignRef.current = { sign: '', count: 0, lastSpokenAt: 0 };
+    stableSignRef.current = { sign: '', count: 0, lastCommitted: '', lastSpokenAt: 0 };
     hadHandOverlayRef.current = false;
     if (intervalRef.current) {
       clearTimeout(intervalRef.current);
@@ -687,6 +684,7 @@ export const Translate: React.FC = () => {
         if (sentenceWords.length > 0) speakText(sentenceWords.join(' '));
       } else if (key === 'c') {
         e.preventDefault();
+        stableSignRef.current.lastCommitted = '';
         setSentenceWords([]);
       } else if (key === 'h') {
         e.preventDefault();
@@ -1282,7 +1280,10 @@ export const Translate: React.FC = () => {
               <h2 className="text-lg font-extrabold text-white">Active Sentence</h2>
               <button
                 type="button"
-                onClick={() => setSentenceWords([])}
+                onClick={() => {
+                  stableSignRef.current.lastCommitted = '';
+                  setSentenceWords([]);
+                }}
                 className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-rose-400 transition-all"
                 title="Clear Sentence (Alt+C)"
                 aria-label="Clear active sentence"

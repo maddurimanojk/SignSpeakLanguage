@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 
 const APK_DOWNLOAD_URL =
-  'https://github.com/maddurimanojk/SignSpeakLanguage/releases/download/v1.0.15/SignSpeak-Expo.apk';
+  'https://github.com/maddurimanojk/SignSpeakLanguage/releases/latest/download/SignSpeak-Expo.apk';
 const GITHUB_REPO_URL = 'https://github.com/maddurimanojk/SignSpeakLanguage';
 const VERCEL_APP_URL = 'https://sign-speak-language.vercel.app';
 
@@ -40,7 +40,7 @@ export const MobileAppHub: React.FC = () => {
           Web, Vercel Cloud &amp; <span className="text-cyan-400">Expo Go / Android APK</span>
         </h1>
         <p className="text-sm text-slate-400 max-w-2xl leading-relaxed">
-          Everything in one unified place: run the live ISL translator in your browser, install the standalone Android APK (v1.0.15 on Expo 58.0.7), or launch directly in Expo Go.
+          Everything in one unified place: run the live ISL translator in your browser, install the standalone Android APK (v1.0.17 on Expo 58.0.7), or launch directly in Expo Go.
         </p>
 
         <div className="flex flex-wrap gap-3 pt-2">
@@ -58,7 +58,7 @@ export const MobileAppHub: React.FC = () => {
             className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25 text-sm font-extrabold"
           >
             <Download className="w-4 h-4" />
-            Download Android APK (v1.0.15)
+            Download Android APK (v1.0.17)
           </a>
           <Link
             to="/login"
@@ -81,7 +81,7 @@ export const MobileAppHub: React.FC = () => {
         <div className="glass-panel p-6 rounded-3xl border border-slate-800 space-y-4">
           <div className="flex items-center gap-2.5 text-emerald-400 font-extrabold text-base">
             <Smartphone className="w-5 h-5" />
-            Standalone Mobile APK (v1.0.15 · Expo 58.0.7)
+            Standalone Mobile APK (v1.0.17 · Expo 58.0.7)
           </div>
           <p className="text-xs text-slate-400 leading-relaxed">
             Pre-compiled universal Android APK with native Google MediaPipe 21-keypoint hand detection and 154 ISL word/number signs. Works both online and offline without any PC server running.
@@ -93,7 +93,7 @@ export const MobileAppHub: React.FC = () => {
             className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold transition-colors"
           >
             <Download className="w-4 h-4" />
-            Download SignSpeak-Expo.apk (v1.0.15)
+            Download SignSpeak-Expo.apk (v1.0.17)
           </a>
         </div>
 

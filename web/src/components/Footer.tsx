@@ -51,13 +51,13 @@ export const Footer: React.FC = () => {
                 SignSpeak AI Monorepo Repository
               </a>
               <a
-                href="https://github.com/maddurimanojk/SignSpeakLanguage/releases/download/v1.0.15/SignSpeak-Expo.apk"
+                href="https://github.com/maddurimanojk/SignSpeakLanguage/releases/latest/download/SignSpeak-Expo.apk"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 text-emerald-400 hover:text-emerald-300 font-semibold transition-colors"
               >
                 <FileText className="w-4 h-4" />
-                Download Android APK (v1.0.15 · Expo 58.0.7)
+                Download Android APK (v1.0.17 · Expo 58.0.7)
               </a>
               <a
                 href="#about"

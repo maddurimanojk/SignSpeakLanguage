@@ -68,19 +68,20 @@ describe('On-Device 154-Sign Standalone Vision Engine', () => {
     resetBackgroundBaseline();
   });
 
-  test('recognizes distinct hand shapes offline across all 154 signs', () => {
+  test('recognizes distinct hand shapes offline using word translation signs only (no numbers)', () => {
     const one = matchIsl154OnDeviceFromLandmarks(makeHand(['index']));
     const two = matchIsl154OnDeviceFromLandmarks(makeHand(['index', 'middle']));
     const five = matchIsl154OnDeviceFromLandmarks(
       makeHand(['thumb', 'index', 'middle', 'ring', 'pinky'])
     );
-    const water = matchIsl154OnDeviceFromLandmarks(makeHand(['thumb', 'pinky']));
-    const yes = matchIsl154OnDeviceFromLandmarks(makeHand(['thumb']));
+    const shaka = matchIsl154OnDeviceFromLandmarks(makeHand(['thumb', 'pinky']));
+    const thumbsUp = matchIsl154OnDeviceFromLandmarks(makeHand(['thumb']));
 
-    const distinct = new Set([one.sign, two.sign, five.sign, water.sign, yes.sign]);
-    expect(one.sign).toBe('Number 1');
-    expect(two.sign).toBe('Number 2');
-    expect(five.sign).toBe('Number 5');
+    const distinct = new Set([one.sign, two.sign, five.sign, shaka.sign, thumbsUp.sign]);
+    expect(one.sign).toBe('You');
+    expect(two.sign).toBe('Doctor');
+    expect(five.sign).toBe('Stop');
+    expect(thumbsUp.sign).toBe('Help');
     expect(distinct.size).toBe(5);
     expect(one.inference_mode).toBe('ON_DEVICE_VISION_154');
     expect(one.hand_detected).toBe(true);
@@ -90,7 +91,7 @@ describe('On-Device 154-Sign Standalone Vision Engine', () => {
     const fourSign = matchIsl154OnDeviceFromLandmarks(makeHand(['index', 'middle', 'ring', 'pinky']));
     const fistSign = matchIsl154OnDeviceFromLandmarks(makeHand([]));
     expect(wSign.sign).toBe('Water');
-    expect(fourSign.sign).toBe('Number 4');
+    expect(fourSign.sign).toBe('Wait');
     expect(['Yes', 'Sorry']).toContain(fistSign.sign);
   });
 

@@ -1,115 +1,115 @@
 [
   {
     "id": "isl_027",
-    "name": "Number 0",
-    "category": "Basic",
-    "description": "ISL numeric sign representing zero.",
-    "gestureHint": "Form a closed O shape with thumb and fingers touching.",
+    "name": "Happy",
+    "category": "Phrases",
+    "description": "Expressing happiness or joy.",
+    "gestureHint": "Brush flat palm upward twice across chest with smile.",
     "difficulty": "Easy"
   },
   {
     "id": "isl_028",
-    "name": "Number 1",
-    "category": "Basic",
-    "description": "ISL numeric sign representing one.",
-    "gestureHint": "Raise index finger straight up with palm facing forward.",
+    "name": "Sad",
+    "category": "Phrases",
+    "description": "Expressing sadness.",
+    "gestureHint": "Slide both open palms gently downward in front of face.",
     "difficulty": "Easy"
   },
   {
     "id": "isl_029",
-    "name": "Number 2",
-    "category": "Basic",
-    "description": "ISL numeric sign representing two.",
-    "gestureHint": "Raise index and middle fingers in a V shape.",
+    "name": "Angry",
+    "category": "Phrases",
+    "description": "Expressing anger.",
+    "gestureHint": "Pull curved claw fingers outward from chest/face.",
     "difficulty": "Easy"
   },
   {
     "id": "isl_030",
-    "name": "Number 3",
-    "category": "Basic",
-    "description": "ISL numeric sign representing three.",
-    "gestureHint": "Extend thumb, index, and middle fingers upward.",
+    "name": "Tired",
+    "category": "Phrases",
+    "description": "Expressing tiredness or fatigue.",
+    "gestureHint": "Rest fingertips on chest and drop shoulders downward.",
     "difficulty": "Easy"
   },
   {
     "id": "isl_031",
-    "name": "Number 4",
-    "category": "Basic",
-    "description": "ISL numeric sign representing four.",
-    "gestureHint": "Extend four fingers upward while folding the thumb across palm.",
+    "name": "Sleep",
+    "category": "Phrases",
+    "description": "Indicating sleep or needing rest.",
+    "gestureHint": "Draw open palm downward toward closed fist near chin/cheek.",
     "difficulty": "Easy"
   },
   {
     "id": "isl_032",
-    "name": "Number 5",
-    "category": "Basic",
-    "description": "ISL numeric sign representing five.",
-    "gestureHint": "Open all five fingers with palm facing outward.",
+    "name": "Love",
+    "category": "Phrases",
+    "description": "Expressing love or affection.",
+    "gestureHint": "Cross both closed fists warmly over chest.",
     "difficulty": "Easy"
   },
   {
     "id": "isl_033",
-    "name": "Number 6",
-    "category": "Basic",
-    "description": "ISL numeric sign representing six.",
-    "gestureHint": "Touch thumb to little finger tip with other three fingers extended.",
-    "difficulty": "Medium"
+    "name": "Buy",
+    "category": "Phrases",
+    "description": "Action sign for buying something.",
+    "gestureHint": "Place back of hand on open palm and swing forward outward.",
+    "difficulty": "Easy"
   },
   {
     "id": "isl_034",
-    "name": "Number 7",
-    "category": "Basic",
-    "description": "ISL numeric sign representing seven.",
-    "gestureHint": "Touch thumb to ring finger tip with remaining fingers extended.",
-    "difficulty": "Medium"
+    "name": "Open",
+    "category": "Phrases",
+    "description": "Action sign for opening.",
+    "gestureHint": "Place flat palms edge-to-edge and swing wide open.",
+    "difficulty": "Easy"
   },
   {
     "id": "isl_035",
-    "name": "Number 8",
-    "category": "Basic",
-    "description": "ISL numeric sign representing eight.",
-    "gestureHint": "Touch thumb to middle finger tip with remaining fingers extended.",
-    "difficulty": "Medium"
+    "name": "Close",
+    "category": "Phrases",
+    "description": "Action sign for closing.",
+    "gestureHint": "Swing flat palms from open position smoothly together.",
+    "difficulty": "Easy"
   },
   {
     "id": "isl_036",
-    "name": "Number 9",
-    "category": "Basic",
-    "description": "ISL numeric sign representing nine.",
-    "gestureHint": "Touch thumb to index finger tip in a small loop.",
-    "difficulty": "Medium"
+    "name": "Clean",
+    "category": "Phrases",
+    "description": "Action sign for clean or neat.",
+    "gestureHint": "Brush flat right palm smoothly across open left palm.",
+    "difficulty": "Easy"
   },
   {
     "id": "isl_037",
-    "name": "Number 10",
-    "category": "Basic",
-    "description": "ISL numeric sign representing ten.",
-    "gestureHint": "Make a fist with thumb up and shake slightly side to side.",
-    "difficulty": "Medium"
+    "name": "Finish / Done",
+    "category": "Phrases",
+    "description": "Indicating completion or finished.",
+    "gestureHint": "Hold both 5-hands upward and flick wrists outward.",
+    "difficulty": "Easy"
   },
   {
     "id": "isl_038",
-    "name": "Number 20",
-    "category": "Basic",
-    "description": "ISL numeric sign representing twenty.",
-    "gestureHint": "Pinch thumb and index finger twice near shoulder height.",
-    "difficulty": "Medium"
+    "name": "Wash Hands",
+    "category": "Food",
+    "description": "Washing hands before or after meal.",
+    "gestureHint": "Rub both palms together cleanly in circular washing motion.",
+    "difficulty": "Easy"
   },
   {
     "id": "isl_039",
-    "name": "Number 50",
-    "category": "Basic",
-    "description": "ISL numeric sign representing fifty.",
-    "gestureHint": "Show open 5 hand followed by a closed 0 hand shape.",
-    "difficulty": "Medium"
+    "name": "First Aid",
+    "category": "Emergency",
+    "description": "Requesting first aid kit.",
+    "gestureHint": "Trace hospital cross on arm then open box shape.",
+    "difficulty": "Easy"
   },
   {
     "id": "isl_040",
-    "name": "Number 100",
-    "category": "Basic",
-    "description": "ISL numeric sign representing one hundred.",
-    "gestureHint": "Extend index finger then curve hand into a C shape.",
-    "difficulty": "Medium"
+    "name": "Driver",
+    "category": "People",
+    "description": "ISL sign for driver.",
+    "gestureHint": "Grip imaginary steering wheel with both fists turning slightly.",
+    "difficulty": "Easy"
   },
   {
     "id": "isl_041",

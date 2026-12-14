@@ -1,8 +1,8 @@
 import { IMPORTANT_QUICK_SIGN_NAMES, MOBILE_ISL_SIGNS, MOBILE_LEARN_WORD_SIGNS } from '../data/islSigns';
 
 describe('ISL Mobile Sign Dictionary Integrity', () => {
-  it('contains expanded practical real-life signs without A-Z alphabet letters', () => {
-    expect(MOBILE_ISL_SIGNS.length).toBe(214);
+  it('contains 200 real-life translation word signs without numbers or A-Z letters', () => {
+    expect(MOBILE_ISL_SIGNS.length).toBe(200);
     expect(MOBILE_LEARN_WORD_SIGNS.length).toBe(200);
 
     const alphabetItems = MOBILE_ISL_SIGNS.filter((item) =>
@@ -10,10 +10,10 @@ describe('ISL Mobile Sign Dictionary Integrity', () => {
     );
     expect(alphabetItems).toHaveLength(0);
 
-    const learnNumbers = MOBILE_LEARN_WORD_SIGNS.filter(
+    const numberItems = MOBILE_ISL_SIGNS.filter(
       (item) => item.category === 'Basic' || /^Number\s+\d+$/i.test(item.name)
     );
-    expect(learnNumbers).toHaveLength(0);
+    expect(numberItems).toHaveLength(0);
   });
 
   it('every sign has a non-empty name, category, description, and gestureHint', () => {

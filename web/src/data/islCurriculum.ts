@@ -246,8 +246,6 @@ const PHRASES_ENTRIES: SignEntry[] = [
 ];
 
 const ALL_ENTRIES: SignEntry[] = [
-  ...ALPHABET_ENTRIES,
-  ...NUMBER_ENTRIES,
   ...PEOPLE_ENTRIES,
   ...FOOD_ENTRIES,
   ...PLACES_ENTRIES,

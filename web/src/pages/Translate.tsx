@@ -885,8 +885,7 @@ export const Translate: React.FC = () => {
           {/* 154-Sign Recognition Category Filter */}
           <div className="flex flex-wrap items-center gap-1.5">
             {[
-              { id: 'All', label: 'All 154 Signs' },
-              { id: 'Basic', label: 'Numbers & Basics' },
+              { id: 'All', label: 'All 200 Words' },
               { id: 'Emergency', label: 'Emergency' },
               { id: 'Food', label: 'Food' },
               { id: 'People', label: 'People' },

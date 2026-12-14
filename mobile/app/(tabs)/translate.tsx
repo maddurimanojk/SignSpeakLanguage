@@ -19,8 +19,7 @@ const CAMERA_HEIGHT = SCREEN_WIDTH * 1.05;
 
 type ScopeFilter = 'All' | SignCategory;
 const SCOPE_OPTIONS: { key: ScopeFilter; label: string }[] = [
-  { key: 'All', label: 'All 154' },
-  { key: 'Basic', label: 'Numbers' },
+  { key: 'All', label: 'All 200 Words' },
   { key: 'Emergency', label: 'Emergency' },
   { key: 'Food', label: 'Food' },
   { key: 'People', label: 'People' },

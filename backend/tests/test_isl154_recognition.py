@@ -54,12 +54,13 @@ def test_distinct_hand_postures_recognize_different_signs():
 
 def test_api_predict_isl154_categories():
     sample_open = _make_hand({"thumb", "index", "middle", "ring", "pinky"})
-    for cat in ["All", "Basic", "People", "Food", "Places", "Emergency", "Phrases"]:
+    for cat in ["All", "People", "Food", "Places", "Emergency", "Phrases"]:
         resp = client.post("/predict/isl154", json={"landmarks": sample_open, "category": cat})
         assert resp.status_code == 200
         body = resp.json()
         assert body["is_valid"] is True
         assert body["inference_mode"] == "MEDIAPIPE_ISL_154"
+        assert not body["sign"].startswith("Number ")
         if cat != "All":
             assert body["category"] == cat
 

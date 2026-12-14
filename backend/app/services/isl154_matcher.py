@@ -80,19 +80,23 @@ def _derive_expected_pose(sign: Dict[str, Any]) -> Dict[str, Any]:
     shape = "composite"
     core_priority = 0
 
-    if name in ("number 0", "0", "zero") or "closed o" in hint:
+    if name == "tea" or "closed o" in hint:
         fingers = ("pinch", "pinch", "down", "down", "down")
         shape = "o_pinch"
         core_priority = 10
-    elif name in ("number 1", "1", "one"):
+    elif name == "you":
         fingers = ("down", "up", "down", "down", "down")
         shape = "one_index"
         core_priority = 10
-    elif name in ("number 2", "2", "two"):
+    elif name == "doctor":
         fingers = ("down", "up", "up", "down", "down")
         shape = "two_v"
         core_priority = 10
-    elif name in ("number 3", "3", "three"):
+    elif name == "stand":
+        fingers = ("down", "up", "up", "down", "down")
+        shape = "two_v"
+        core_priority = 9
+    elif name == "good morning":
         fingers = ("up", "up", "up", "down", "down")
         shape = "three"
         core_priority = 10
@@ -100,38 +104,34 @@ def _derive_expected_pose(sign: Dict[str, Any]) -> Dict[str, Any]:
         fingers = ("down", "up", "up", "up", "down")
         shape = "three_w"
         core_priority = 10
-    elif name in ("number 4", "4", "four"):
+    elif name == "wait":
         fingers = ("down", "up", "up", "up", "up")
         shape = "four"
         core_priority = 10
-    elif name in ("number 5", "5", "five"):
+    elif name == "stop":
         fingers = ("up", "up", "up", "up", "up")
         shape = "open_palm"
         core_priority = 10
-    elif name == "number 6":
+    elif name == "soon":
         fingers = ("pinch", "up", "up", "up", "pinch")
         shape = "six_pinky_pinch"
         core_priority = 10
-    elif name == "number 7":
+    elif name == "family":
         fingers = ("pinch", "up", "up", "pinch", "up")
         shape = "seven_ring_pinch"
         core_priority = 10
-    elif name == "number 8":
+    elif name == "medicine":
         fingers = ("pinch", "up", "pinch", "up", "up")
         shape = "eight_middle_pinch"
         core_priority = 10
-    elif name in ("number 9", "okay"):
+    elif name == "okay":
         fingers = ("pinch", "pinch", "up", "up", "up")
         shape = "nine_ok_pinch"
-        core_priority = 10
-    elif name == "number 10":
-        fingers = ("up", "down", "down", "down", "down")
-        shape = "thumbs_up"
         core_priority = 10
     elif name == "help":
         fingers = ("up", "down", "down", "down", "down")
         shape = "thumbs_up"
-        core_priority = 9
+        core_priority = 10
     elif name == "hello / namaste":
         fingers = ("up", "up", "up", "up", "up")
         shape = "open_palm"
@@ -149,14 +149,10 @@ def _derive_expected_pose(sign: Dict[str, Any]) -> Dict[str, Any]:
         fingers = ("up", "down", "down", "down", "up")
         shape = "shaka_y"
         core_priority = 8 if name in ("call police", "now") else 6
-    elif name == "stop":
-        fingers = ("up", "up", "up", "up", "up")
-        shape = "open_palm"
-        core_priority = 8
     elif name in ("good", "thank you"):
         fingers = ("up", "up", "up", "up", "up")
         shape = "open_palm"
-        core_priority = 7
+        core_priority = 8
     elif name == "bad":
         fingers = ("up", "up", "up", "up", "up")
         orientation = "down"
@@ -166,7 +162,7 @@ def _derive_expected_pose(sign: Dict[str, Any]) -> Dict[str, Any]:
         fingers = ("pinch", "pinch", "pinch", "down", "down")
         shape = "pinch"
         core_priority = 7
-    elif name in ("food / eat", "tea", "number 20", "write"):
+    elif name in ("food / eat", "write"):
         fingers = ("pinch", "pinch", "pinch", "down", "down")
         shape = "pinch"
         core_priority = 9 if name == "food / eat" else 7
@@ -464,7 +460,7 @@ def match_isl154_from_landmarks(
                     score += 0.25
                 elif desc["motion"] == "wave" and sign_item["name"] == "Hello / Namaste":
                     score += 0.25
-                elif not desc["two_hands"] and desc["motion"] != "wave" and sign_item["name"] == "Number 5":
+                elif not desc["two_hands"] and desc["motion"] != "wave" and sign_item["name"] == "Stop":
                     score += 0.22
             elif detected_shape == "fist":
                 if desc["motion"] == "circle" and sign_item["name"] == "Sorry":
@@ -472,15 +468,19 @@ def match_isl154_from_landmarks(
                 elif sign_item["name"] == "Yes":
                     score += 0.18
             elif detected_shape == "thumbs_up":
-                if desc["two_hands"] and sign_item["name"] == "Help":
+                if sign_item["name"] == "Help":
                     score += 0.28
-                elif not desc["two_hands"] and sign_item["name"] == "Number 10":
-                    score += 0.20
+            elif detected_shape == "two_v":
+                if desc["two_hands"] and sign_item["name"] == "Stand":
+                    score += 0.26
+                elif not desc["two_hands"] and sign_item["name"] == "Doctor":
+                    score += 0.22
+            elif detected_shape == "four":
+                if sign_item["name"] == "Wait":
+                    score += 0.26
             elif detected_shape == "nine_ok_pinch":
-                if cat_filter.lower() == "basic" and sign_item["name"] == "Number 9":
+                if sign_item["name"] == "Okay":
                     score += 0.20
-                elif sign_item["name"] == "Okay":
-                    score += 0.18
         elif prof["shape"] == "composite":
             score -= 0.12
 

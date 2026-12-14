@@ -54,19 +54,23 @@ const deriveProfile = (sign: ISLSignItem): PoseProfile => {
   let shape = 'composite';
   let corePriority = 0;
 
-  if (name === 'number 0' || name === '0' || name === 'zero' || hint.includes('closed o')) {
+  if (name === 'tea' || hint.includes('closed o')) {
     fingers = ['pinch', 'pinch', 'down', 'down', 'down'];
     shape = 'o_pinch';
     corePriority = 10;
-  } else if (name === 'number 1' || name === '1' || name === 'one') {
+  } else if (name === 'you') {
     fingers = ['down', 'up', 'down', 'down', 'down'];
     shape = 'one_index';
     corePriority = 10;
-  } else if (name === 'number 2' || name === '2' || name === 'two') {
+  } else if (name === 'doctor') {
     fingers = ['down', 'up', 'up', 'down', 'down'];
     shape = 'two_v';
     corePriority = 10;
-  } else if (name === 'number 3' || name === '3' || name === 'three') {
+  } else if (name === 'stand') {
+    fingers = ['down', 'up', 'up', 'down', 'down'];
+    shape = 'two_v';
+    corePriority = 9;
+  } else if (name === 'good morning') {
     fingers = ['up', 'up', 'up', 'down', 'down'];
     shape = 'three';
     corePriority = 10;
@@ -74,38 +78,34 @@ const deriveProfile = (sign: ISLSignItem): PoseProfile => {
     fingers = ['down', 'up', 'up', 'up', 'down'];
     shape = 'three_w';
     corePriority = 10;
-  } else if (name === 'number 4' || name === '4' || name === 'four') {
+  } else if (name === 'wait') {
     fingers = ['down', 'up', 'up', 'up', 'up'];
     shape = 'four';
     corePriority = 10;
-  } else if (name === 'number 5' || name === '5' || name === 'five') {
+  } else if (name === 'stop') {
     fingers = ['up', 'up', 'up', 'up', 'up'];
     shape = 'open_palm';
     corePriority = 10;
-  } else if (name === 'number 6') {
+  } else if (name === 'soon') {
     fingers = ['pinch', 'up', 'up', 'up', 'pinch'];
     shape = 'six_pinky_pinch';
     corePriority = 10;
-  } else if (name === 'number 7') {
+  } else if (name === 'family') {
     fingers = ['pinch', 'up', 'up', 'pinch', 'up'];
     shape = 'seven_ring_pinch';
     corePriority = 10;
-  } else if (name === 'number 8') {
+  } else if (name === 'medicine') {
     fingers = ['pinch', 'up', 'pinch', 'up', 'up'];
     shape = 'eight_middle_pinch';
     corePriority = 10;
-  } else if (name === 'number 9' || name === 'okay') {
+  } else if (name === 'okay') {
     fingers = ['pinch', 'pinch', 'up', 'up', 'up'];
     shape = 'nine_ok_pinch';
-    corePriority = 10;
-  } else if (name === 'number 10') {
-    fingers = ['up', 'down', 'down', 'down', 'down'];
-    shape = 'thumbs_up';
     corePriority = 10;
   } else if (name === 'help') {
     fingers = ['up', 'down', 'down', 'down', 'down'];
     shape = 'thumbs_up';
-    corePriority = 9;
+    corePriority = 10;
   } else if (name === 'hello / namaste') {
     fingers = ['up', 'up', 'up', 'up', 'up'];
     shape = 'open_palm';
@@ -123,14 +123,10 @@ const deriveProfile = (sign: ISLSignItem): PoseProfile => {
     fingers = ['up', 'down', 'down', 'down', 'up'];
     shape = 'shaka_y';
     corePriority = name === 'call police' || name === 'now' ? 8 : 6;
-  } else if (name === 'stop') {
-    fingers = ['up', 'up', 'up', 'up', 'up'];
-    shape = 'open_palm';
-    corePriority = 8;
   } else if (name === 'good' || name === 'thank you') {
     fingers = ['up', 'up', 'up', 'up', 'up'];
     shape = 'open_palm';
-    corePriority = 7;
+    corePriority = 8;
   } else if (name === 'bad') {
     fingers = ['up', 'up', 'up', 'up', 'up'];
     orientation = 'down';
@@ -140,7 +136,7 @@ const deriveProfile = (sign: ISLSignItem): PoseProfile => {
     fingers = ['pinch', 'pinch', 'pinch', 'down', 'down'];
     shape = 'pinch';
     corePriority = 7;
-  } else if (name === 'food / eat' || name === 'tea' || name === 'number 20' || name === 'write') {
+  } else if (name === 'food / eat' || name === 'write') {
     fingers = ['pinch', 'pinch', 'pinch', 'down', 'down'];
     shape = 'pinch';
     corePriority = name === 'food / eat' ? 9 : 7;
@@ -407,7 +403,7 @@ export function matchIsl154OnDeviceFromLandmarks(
 
   const cat = (category || '').trim().toLowerCase();
   const pool =
-    !cat || cat === 'all' || cat === 'all 154'
+    !cat || cat === 'all' || cat === 'all 154' || cat.startsWith('all ')
       ? PROFILES
       : PROFILES.filter((p) => p.sign.category.toLowerCase() === cat);
   const activePool = pool.length > 0 ? pool : PROFILES;
@@ -430,16 +426,19 @@ export function matchIsl154OnDeviceFromLandmarks(
       if (detectedShape === 'open_palm') {
         if (twoHandsDetected && sign.name === 'Hello / Namaste') score += 0.25;
         else if (motion === 'wave' && sign.name === 'Hello / Namaste') score += 0.25;
-        else if (!twoHandsDetected && motion !== 'wave' && sign.name === 'Number 5') score += 0.22;
+        else if (!twoHandsDetected && motion !== 'wave' && sign.name === 'Stop') score += 0.22;
       } else if (detectedShape === 'fist') {
         if (motion === 'circle' && sign.name === 'Sorry') score += 0.22;
         else if (sign.name === 'Yes') score += 0.18;
       } else if (detectedShape === 'thumbs_up') {
-        if (twoHandsDetected && sign.name === 'Help') score += 0.28;
-        else if (!twoHandsDetected && sign.name === 'Number 10') score += 0.2;
+        if (sign.name === 'Help') score += 0.28;
+      } else if (detectedShape === 'two_v') {
+        if (twoHandsDetected && sign.name === 'Stand') score += 0.26;
+        else if (!twoHandsDetected && sign.name === 'Doctor') score += 0.22;
+      } else if (detectedShape === 'four') {
+        if (sign.name === 'Wait') score += 0.26;
       } else if (detectedShape === 'nine_ok_pinch') {
-        if (cat === 'basic' && sign.name === 'Number 9') score += 0.2;
-        else if (sign.name === 'Okay') score += 0.18;
+        if (sign.name === 'Okay') score += 0.2;
       }
     } else if (profile.shape === 'composite') {
       score -= 0.12;

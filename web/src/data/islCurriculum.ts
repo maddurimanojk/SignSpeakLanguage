@@ -56,6 +56,18 @@ const PEOPLE_ENTRIES: SignEntry[] = [
   ['Deaf', 'People', 'ISL sign identifying a Deaf person.', 'Touch index finger near ear, then move gently to chin.', 'Easy'],
   ['Hearing', 'People', 'ISL sign for a hearing person.', 'Roll index finger forward in small circle in front of mouth.', 'Medium'],
   ['Guest', 'People', 'ISL sign for guest or visitor.', 'Sweep open palm inward toward chest in welcoming arc.', 'Easy'],
+  ['Uncle', 'People', 'ISL sign for uncle.', 'Touch temple with open U-fingers and nod slightly forward.', 'Easy'],
+  ['Aunt', 'People', 'ISL sign for aunt.', 'Touch chin lightly with open A-hand or curved fingers.', 'Easy'],
+  ['Cousin', 'People', 'ISL sign for cousin.', 'Shake C-hand gently near side of cheek.', 'Medium'],
+  ['Husband', 'People', 'ISL sign for husband.', 'Touch forehead then clasp both hands gently together.', 'Easy'],
+  ['Wife', 'People', 'ISL sign for wife.', 'Touch chin then clasp both hands gently together.', 'Easy'],
+  ['Son', 'People', 'ISL sign for son.', 'Touch forehead then lower open hand to cradle height.', 'Easy'],
+  ['Daughter', 'People', 'ISL sign for daughter.', 'Touch chin then lower open hand to cradle height.', 'Easy'],
+  ['Boss / Manager', 'People', 'ISL sign for boss or manager.', 'Tap curved hand lightly onto opposite shoulder.', 'Medium'],
+  ['Driver', 'People', 'ISL sign for driver.', 'Grip imaginary steering wheel with both fists turning slightly.', 'Easy'],
+  ['Farmer', 'People', 'ISL sign for farmer.', 'Draw thumb from chin down along jaw then mimic planting.', 'Medium'],
+  ['Shopkeeper', 'People', 'ISL sign for shopkeeper or seller.', 'Bounce flat hands forward twice then point to person.', 'Medium'],
+  ['Worker', 'People', 'ISL sign for worker or staff.', 'Tap wrist sides alternately with both fists.', 'Easy'],
 ];
 
 const FOOD_ENTRIES: SignEntry[] = [
@@ -84,6 +96,18 @@ const FOOD_ENTRIES: SignEntry[] = [
   ['Plate', 'Food', 'ISL sign for plate or dish.', 'Trace a flat circle with both hands in front of waist.', 'Easy'],
   ['Cup', 'Food', 'ISL sign for cup or glass.', 'Place C-shaped hand onto opposite flat palm.', 'Easy'],
   ['Cook', 'Food', 'ISL sign for cooking.', 'Flip flat palm back and forth over opposite open palm.', 'Easy'],
+  ['Mango', 'Food', 'ISL sign for mango.', 'Pinch fingers near cheek and pull down gently like peeling fruit.', 'Easy'],
+  ['Orange', 'Food', 'ISL sign for orange.', 'Squeeze C-hand repeatedly near chin/mouth.', 'Easy'],
+  ['Potato', 'Food', 'ISL sign for potato.', 'Tap bent two fingers onto back of opposite fist.', 'Easy'],
+  ['Tomato', 'Food', 'ISL sign for tomato.', 'Touch lips with index finger then slice down through opposite fist.', 'Medium'],
+  ['Onion', 'Food', 'ISL sign for onion.', 'Twist knuckle lightly near outer corner of eye.', 'Easy'],
+  ['Egg', 'Food', 'ISL sign for egg.', 'Tap crossed middle fingers gently and split palms outward.', 'Easy'],
+  ['Dal / Lentils', 'Food', 'ISL sign for dal or lentils.', 'Rub pinched fingertips lightly then scoop toward mouth.', 'Medium'],
+  ['Curd / Yogurt', 'Food', 'ISL sign for curd or yogurt.', 'Scoop two fingers into C-cup palm and bring toward mouth.', 'Medium'],
+  ['Hot Food', 'Food', 'Indicating hot food or drink.', 'Place clawed hand near mouth then turn palm quickly outward.', 'Easy'],
+  ['Cold Drink', 'Food', 'Indicating cold water or cold drink.', 'Clench both fists and shiver lightly near shoulders.', 'Easy'],
+  ['Full / Satisfied', 'Food', 'Indicating stomach is full after eating.', 'Slide flat palm upward from stomach up to chin.', 'Easy'],
+  ['Wash Hands', 'Food', 'Washing hands before or after meal.', 'Rub both palms together cleanly in circular washing motion.', 'Easy'],
 ];
 
 const PLACES_ENTRIES: SignEntry[] = [
@@ -112,6 +136,18 @@ const PLACES_ENTRIES: SignEntry[] = [
   ['City', 'Places', 'ISL sign for city or town.', 'Touch fingertips repeatedly at angles representing buildings.', 'Medium'],
   ['Village', 'Places', 'ISL sign for village.', 'Form small roof shape with low sweeping palm.', 'Medium'],
   ['India', 'Places', 'ISL sign for India.', 'Touch index finger gently to center of forehead (bindi point).', 'Easy'],
+  ['Restaurant', 'Places', 'ISL sign for restaurant or hotel dining.', 'Touch corners of mouth with R-fingers then form room outline.', 'Medium'],
+  ['Hotel', 'Places', 'ISL sign for hotel or lodge.', 'Extend H-hand touching upright opposite palm edge.', 'Easy'],
+  ['ATM', 'Places', 'ISL sign for ATM cash machine.', 'Mimic inserting card with flat fingers into opposite palm slot.', 'Easy'],
+  ['Toilet', 'Places', 'ISL sign for toilet or restroom.', 'Shake T-hand softly left and right twice.', 'Easy'],
+  ['Bridge', 'Places', 'ISL sign for bridge or flyover.', 'Touch two fingers to underside of curved opposite forearm.', 'Medium'],
+  ['Stairs', 'Places', 'ISL sign for stairs or steps.', 'Step alternating flat hands upward cleanly.', 'Easy'],
+  ['Gate', 'Places', 'ISL sign for gate or main entrance.', 'Open both upright flat palms outward like hinged gate doors.', 'Easy'],
+  ['Room', 'Places', 'ISL sign for room.', 'Place parallel palms forward then perpendicular to outline box.', 'Easy'],
+  ['Garden', 'Places', 'ISL sign for garden or courtyard.', 'Circle curved hand outward while other hand shows blooming fingers.', 'Medium'],
+  ['Ticket Counter', 'Places', 'ISL sign for ticket counter.', 'Snap bent fingers over opposite palm edge as if punching ticket.', 'Medium'],
+  ['Petrol Pump', 'Places', 'ISL sign for petrol or fuel station.', 'Point thumb downward into opposite O-hand like fuel nozzle.', 'Medium'],
+  ['Parking', 'Places', 'ISL sign for vehicle parking area.', 'Drop flat fingers cleanly onto opposite open palm.', 'Easy'],
 ];
 
 const EMERGENCY_ENTRIES: SignEntry[] = [
@@ -140,6 +176,18 @@ const EMERGENCY_ENTRIES: SignEntry[] = [
   ['Careful', 'Emergency', 'Caution or be careful.', 'Tap stacked K/V hands softly downward twice.', 'Medium'],
   ['Exit', 'Emergency', 'Indicating emergency exit.', 'Slide flat fingers out from under curved opposite hand.', 'Easy'],
   ['Doctor Needed', 'Emergency', 'Requesting a doctor urgently.', 'Tap wrist pulse twice then point firmly downward.', 'Medium'],
+  ['Thief', 'Emergency', 'Warning of theft or thief.', 'Slide curved index and middle fingers quickly across cheek/mustache line.', 'Medium'],
+  ['Flood', 'Emergency', 'Warning of rising flood water.', 'Wiggle fingers of both flat palms while raising steadily upward.', 'Medium'],
+  ['Earthquake', 'Emergency', 'Warning of earthquake tremor.', 'Shake both closed fists rapidly side to side.', 'Easy'],
+  ['Fall Down', 'Emergency', 'Reporting someone fell down.', 'Tip V-fingers off open opposite palm downward.', 'Easy'],
+  ['Broken Bone', 'Emergency', 'Reporting a fracture or broken bone.', 'Hold both fists side by side and twist sharply apart.', 'Medium'],
+  ['Burn', 'Emergency', 'Reporting a burn injury.', 'Wiggle fingers upward beneath open palm toward wrist.', 'Medium'],
+  ['Chest Pain', 'Emergency', 'Reporting chest tightness or heart pain.', 'Press open palm to chest and twist fist gently.', 'Easy'],
+  ['Blind Support', 'Emergency', 'Indicating vision loss or blind assistance.', 'Point two bent fingers gently toward eyes.', 'Easy'],
+  ['Wheelchair', 'Emergency', 'Requesting a wheelchair.', 'Circle fists forward beside hips mimicking wheel motion.', 'Easy'],
+  ['Prescription', 'Emergency', 'Asking for doctor prescription.', 'Mimic writing across palm then tap wrist pulse.', 'Medium'],
+  ['First Aid', 'Emergency', 'Requesting first aid kit.', 'Trace hospital cross on arm then open box shape.', 'Easy'],
+  ['Security', 'Emergency', 'Calling security guard.', 'Cross forearms firmly at chest or point to guard badge.', 'Easy'],
 ];
 
 const PHRASES_ENTRIES: SignEntry[] = [
@@ -183,6 +231,18 @@ const PHRASES_ENTRIES: SignEntry[] = [
   ['Yesterday', 'Phrases', 'Time reference for yesterday.', 'Touch cheek with thumb and arc backward toward ear.', 'Easy'],
   ['Now', 'Phrases', 'Time reference for right now.', 'Drop both Y-hands sharply downward at waist level.', 'Easy'],
   ['Soon', 'Phrases', 'Time reference for soon.', 'Touch chin with F-hand or flick thumb lightly.', 'Medium'],
+  ['Happy', 'Phrases', 'Expressing happiness or joy.', 'Brush flat palm upward twice across chest with smile.', 'Easy'],
+  ['Sad', 'Phrases', 'Expressing sadness.', 'Slide both open palms gently downward in front of face.', 'Easy'],
+  ['Angry', 'Phrases', 'Expressing anger.', 'Pull curved claw fingers outward from chest/face.', 'Easy'],
+  ['Tired', 'Phrases', 'Expressing tiredness or fatigue.', 'Rest fingertips on chest and drop shoulders downward.', 'Easy'],
+  ['Sleep', 'Phrases', 'Indicating sleep or needing rest.', 'Draw open palm downward toward closed fist near chin/cheek.', 'Easy'],
+  ['Wake Up', 'Phrases', 'Indicating waking up.', 'Snap thumb and index open near eyes.', 'Easy'],
+  ['Love', 'Phrases', 'Expressing love or affection.', 'Cross both closed fists warmly over chest.', 'Easy'],
+  ['Buy', 'Phrases', 'Action sign for buying something.', 'Place back of hand on open palm and swing forward outward.', 'Easy'],
+  ['Open', 'Phrases', 'Action sign for opening.', 'Place flat palms edge-to-edge and swing wide open.', 'Easy'],
+  ['Close', 'Phrases', 'Action sign for closing.', 'Swing flat palms from open position smoothly together.', 'Easy'],
+  ['Clean', 'Phrases', 'Action sign for clean or neat.', 'Brush flat right palm smoothly across open left palm.', 'Easy'],
+  ['Finish / Done', 'Phrases', 'Indicating completion or finished.', 'Hold both 5-hands upward and flick wrists outward.', 'Easy'],
 ];
 
 const ALL_ENTRIES: SignEntry[] = [
@@ -204,3 +264,7 @@ export const ISL_CURRICULUM: ISLSignItem[] = ALL_ENTRIES.map(([name, category, d
   difficulty,
   isModelSupported: true,
 }));
+
+export const LEARN_WORD_SIGNS: ISLSignItem[] = ISL_CURRICULUM.filter(
+  (s) => s.category !== 'Basic' && !/^(Letter\s+[A-Z]|Number\s+\d+|\d+)$/i.test(s.name)
+);

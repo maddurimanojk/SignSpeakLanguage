@@ -17,15 +17,15 @@ import {
   RotateCcw,
   Sparkles,
   Zap,
+  Layers,
+  Hand,
 } from 'lucide-react';
-import { ISL_CURRICULUM } from '../data/islCurriculum';
+import { LEARN_WORD_SIGNS } from '../data/islCurriculum';
 import { useAuth } from '../context/AuthContext';
 import { ISLSignItem } from '../types';
 import { HandSignDiagram } from '../components/HandSignDiagram';
 
-const PRACTICAL_ISL_SIGNS: ISLSignItem[] = ISL_CURRICULUM.filter(
-  (s) => !/^Letter\s+[A-Z]$/i.test(s.name)
-);
+const PRACTICAL_ISL_SIGNS: ISLSignItem[] = LEARN_WORD_SIGNS;
 
 const ESSENTIAL_SIGN_NAMES = [
   'Hello / Namaste',
@@ -43,18 +43,19 @@ const ESSENTIAL_SIGN_NAMES = [
 ];
 
 const SIMPLE_TOPICS: { id: string; emoji: string; label: string; sub: string }[] = [
-  { id: 'Essential', emoji: '⭐', label: '12 Important Signs', sub: 'Start here first (2 min)' },
-  { id: 'Emergency', emoji: '🚨', label: 'Help & Doctor', sub: 'Safety & health' },
-  { id: 'Food', emoji: '🍲', label: 'Food & Water', sub: 'Eating & drinking' },
+  { id: 'Essential', emoji: '⭐', label: '12 Important Words', sub: 'Start here first (2 min)' },
+  { id: 'Emergency', emoji: '🚨', label: 'Help & Doctor', sub: 'Safety & health words' },
+  { id: 'Food', emoji: '🍲', label: 'Food & Water', sub: 'Eating, drinking & meals' },
   { id: 'People', emoji: '👨‍👩‍👧', label: 'Family & People', sub: 'Mother, Father, Friend' },
   { id: 'Places', emoji: '🏥', label: 'Home & Places', sub: 'Home, Hospital, Bus' },
-  { id: 'Phrases', emoji: '💬', label: 'Daily Talk', sub: 'Hello, Yes, No, Sorry' },
-  { id: 'Basic', emoji: '🔢', label: 'Numbers & Basics', sub: '0 to 100 numbers' },
+  { id: 'Phrases', emoji: '💬', label: 'Daily Talk & Actions', sub: 'Hello, Happy, Yes, Sorry' },
 ];
 
 export const Learn: React.FC = () => {
   const { settings } = useAuth();
   const [simpleMode, setSimpleMode] = useState<boolean>(true);
+  const [learningMethod, setLearningMethod] = useState<'step' | 'flashcard' | 'practice'>('step');
+  const [flashcardRevealed, setFlashcardRevealed] = useState<boolean>(false);
   const [autoVoice, setAutoVoice] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('All');
@@ -146,6 +147,7 @@ export const Learn: React.FC = () => {
 
   const openStepCardAt = (index: number, signsList = filteredSigns) => {
     setQuizDeck(null);
+    setFlashcardRevealed(false);
     const bounded = Math.max(0, Math.min(index, Math.max(0, signsList.length - 1)));
     setSessionIndex(bounded);
     const target = signsList[bounded];
@@ -208,7 +210,7 @@ export const Learn: React.FC = () => {
       : null;
 
   const progressPct = Math.round((learnedIds.length / Math.max(PRACTICAL_ISL_SIGNS.length, 1)) * 100);
-  const fullCategories = ['All', 'Essential', 'Emergency', 'Food', 'People', 'Places', 'Phrases', 'Basic'];
+  const fullCategories = ['All', 'Essential', 'Emergency', 'Food', 'People', 'Places', 'Phrases'];
 
   return (
     <div className="space-y-6 pb-12">
@@ -269,12 +271,14 @@ export const Learn: React.FC = () => {
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-              {simpleMode ? 'Learn 154 Real-Life Signs (No Alphabetics)' : `Learn Indian Sign Language (${PRACTICAL_ISL_SIGNS.length} Signs)`}
+              {simpleMode
+                ? `Learn ${PRACTICAL_ISL_SIGNS.length} Real-Life Word Signs`
+                : `Word Sign Curriculum (${PRACTICAL_ISL_SIGNS.length} Signs)`}
             </h1>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
               {simpleMode
-                ? 'Look at the Sign Identified hand diagram, tap Hear Sound, and copy the hand movement step by step.'
-                : `Browse and practice all ${PRACTICAL_ISL_SIGNS.length} AI-supported real-life signs across daily categories (zero A-Z alphabetics).`}
+                ? 'Word signs only (no numbers or A–Z letters). Pick a learning method below—Step-by-Step Visual, Flashcard Recall, Mirror Practice, or 5-Sign Picture Quiz.'
+                : `Browse, listen, and practice all ${PRACTICAL_ISL_SIGNS.length} real-life ISL word & phrase signs across daily topics.`}
             </p>
           </div>
 
@@ -317,7 +321,7 @@ export const Learn: React.FC = () => {
       </div>
 
       {/* Big Icon Topic Picker (Simple & Fast for Anyone) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {SIMPLE_TOPICS.map((topic) => {
           const active = selectedCategory === topic.id;
           return (
@@ -330,7 +334,7 @@ export const Learn: React.FC = () => {
                 const nextList =
                   topic.id === 'Essential'
                     ? essentialSigns
-                    : ISL_CURRICULUM.filter((s) => s.category === topic.id);
+                    : PRACTICAL_ISL_SIGNS.filter((s) => s.category === topic.id);
                 openStepCardAt(0, nextList);
               }}
               className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col gap-1 ${
@@ -345,6 +349,77 @@ export const Learn: React.FC = () => {
             </button>
           );
         })}
+      </div>
+
+      {/* Learning Method Switcher */}
+      <div className="glass-panel p-4 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-cyan-400">
+          <Hand className="w-4 h-4" />
+          <span>Learning Method</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setQuizDeck(null);
+              setLearningMethod('step');
+              if (sessionIndex === null) setSessionIndex(0);
+            }}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
+              !quizDeck && learningMethod === 'step'
+                ? 'bg-cyan-500 text-slate-950'
+                : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            1. Step-by-Step Visual
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setQuizDeck(null);
+              setLearningMethod('flashcard');
+              setFlashcardRevealed(false);
+              if (sessionIndex === null) setSessionIndex(0);
+            }}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
+              !quizDeck && learningMethod === 'flashcard'
+                ? 'bg-purple-500 text-white'
+                : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            2. Flashcard Flip Recall
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setQuizDeck(null);
+              setLearningMethod('practice');
+              if (sessionIndex === null) setSessionIndex(0);
+            }}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
+              !quizDeck && learningMethod === 'practice'
+                ? 'bg-emerald-500 text-slate-950'
+                : 'bg-slate-900 border border-slate-800 text-slate-300 hover:text-white'
+            }`}
+          >
+            <Play className="w-3.5 h-3.5" />
+            3. Mirror &amp; Camera Practice
+          </button>
+          <button
+            type="button"
+            onClick={startDailyChallenge}
+            className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
+              quizDeck
+                ? 'bg-amber-500 text-slate-950'
+                : 'bg-slate-900 border border-slate-800 text-amber-300 hover:border-amber-500/40'
+            }`}
+          >
+            <Trophy className="w-3.5 h-3.5" />
+            4. 5-Sign Picture Quiz
+          </button>
+        </div>
       </div>
 
       {/* 5-Sign Picture Game */}
@@ -505,25 +580,70 @@ export const Learn: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
             <div className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800">
-              <HandSignDiagram sign={activeSessionSign} />
+              {learningMethod === 'flashcard' && !flashcardRevealed ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFlashcardRevealed(true);
+                    if (autoVoice) speakSign(activeSessionSign.name, true);
+                  }}
+                  className="w-full min-h-[260px] flex flex-col items-center justify-center gap-3 text-center p-6 rounded-2xl bg-gradient-to-br from-purple-950/50 to-slate-950 border-2 border-dashed border-purple-500/50 hover:border-purple-400 transition-all"
+                >
+                  <Layers className="w-10 h-10 text-purple-400" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-purple-300">
+                    Flashcard Memory Test
+                  </span>
+                  <span className="text-3xl font-black text-white">{activeSessionSign.name}</span>
+                  <span className="text-xs text-slate-300 max-w-xs">
+                    Try making this hand sign from memory first, then tap here to reveal the hand diagram!
+                  </span>
+                </button>
+              ) : (
+                <HandSignDiagram sign={activeSessionSign} />
+              )}
             </div>
 
             <div className="space-y-4">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-                  Word / Sign
+                  Word Sign ({activeSessionSign.category})
                 </span>
                 <h2 className="text-3xl sm:text-5xl font-black text-white mt-1">{activeSessionSign.name}</h2>
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-400 block">
-                  How to Make This Hand Sign
-                </span>
-                <p className="text-base sm:text-lg text-white font-bold leading-snug">
-                  👉 {activeSessionSign.gestureHint}
-                </p>
-              </div>
+              {learningMethod === 'practice' ? (
+                <div className="p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-2.5">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-400 block">
+                    3-Step Mirror Practice Guide
+                  </span>
+                  <p className="text-xs text-slate-200 font-semibold">
+                    <strong className="text-cyan-300">Step 1 (Posture):</strong> {activeSessionSign.description}
+                  </p>
+                  <p className="text-sm text-white font-bold">
+                    <strong className="text-emerald-300">Step 2 (Hand Shape):</strong> 👉 {activeSessionSign.gestureHint}
+                  </p>
+                  <p className="text-xs text-slate-300">
+                    <strong className="text-amber-300">Step 3 (Verify):</strong> Hold steady in front of your camera and speak/test once learned.
+                  </p>
+                </div>
+              ) : learningMethod === 'flashcard' && !flashcardRevealed ? (
+                <button
+                  type="button"
+                  onClick={() => setFlashcardRevealed(true)}
+                  className="w-full p-4 rounded-2xl bg-purple-500/15 border border-purple-500/40 text-purple-200 text-sm font-black hover:bg-purple-500/25"
+                >
+                  Tap to Reveal Hand Diagram &amp; Answer
+                </button>
+              ) : (
+                <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-400 block">
+                    How to Make This Hand Sign
+                  </span>
+                  <p className="text-base sm:text-lg text-white font-bold leading-snug">
+                    👉 {activeSessionSign.gestureHint}
+                  </p>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
@@ -601,7 +721,7 @@ export const Learn: React.FC = () => {
                 aria-label="Search ISL signs"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={`Search across ${ISL_CURRICULUM.length} ISL signs...`}
+                placeholder={`Search across ${PRACTICAL_ISL_SIGNS.length} word signs (Water, Happy, Doctor...)`}
                 className="block w-full pl-10 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 text-sm font-medium transition-all"
               />
             </div>

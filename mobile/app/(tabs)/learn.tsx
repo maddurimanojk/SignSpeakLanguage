@@ -12,27 +12,30 @@ import { useRouter } from 'expo-router';
 import {
   BookOpen,
   Camera,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Layers,
   Search,
   Sparkles,
+  Trophy,
   Volume2,
   X,
 } from 'lucide-react-native';
 import { HeaderBar } from '../../src/components/HeaderBar';
 import { Card } from '../../src/components/Card';
 import { HandSignDiagram } from '../../src/components/HandSignDiagram';
-import { IMPORTANT_QUICK_SIGN_NAMES, MOBILE_ISL_SIGNS } from '../../src/data/islSigns';
+import { IMPORTANT_QUICK_SIGN_NAMES, MOBILE_LEARN_WORD_SIGNS } from '../../src/data/islSigns';
 import { speakSentence } from '../../src/services/tts';
 import { borderRadius, colors, spacing } from '../../src/theme';
 import { ISLSignItem, SignCategory } from '../../src/types';
 
-type FilterTab = 'Quick12' | 'All' | SignCategory;
+type FilterTab = 'Quick12' | 'All' | Exclude<SignCategory, 'Basic'>;
+type LearnMethod = 'step' | 'flashcard' | 'quiz';
 
 const FILTER_TABS: { key: FilterTab; label: string }[] = [
-  { key: 'Quick12', label: '⚡ 12 Important' },
-  { key: 'All', label: `All ${MOBILE_ISL_SIGNS.length}` },
-  { key: 'Basic', label: 'Numbers & Basics' },
+  { key: 'Quick12', label: '12 Important' },
+  { key: 'All', label: `All ${MOBILE_LEARN_WORD_SIGNS.length} Words` },
   { key: 'People', label: 'People' },
   { key: 'Food', label: 'Food' },
   { key: 'Places', label: 'Places' },
@@ -43,15 +46,22 @@ const FILTER_TABS: { key: FilterTab; label: string }[] = [
 export default function LearnScreen() {
   const router = useRouter();
   const [selectedTab, setSelectedTab] = useState<FilterTab>('All');
+  const [learnMethod, setLearnMethod] = useState<LearnMethod>('step');
+  const [flashRevealed, setFlashRevealed] = useState<boolean>(false);
+  const [learnedIds, setLearnedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeIndex, setActiveIndex] = useState<number>(0);
+  const [quizDeck, setQuizDeck] = useState<{ target: ISLSignItem; options: string[] }[]>([]);
+  const [quizIndex, setQuizIndex] = useState<number>(0);
+  const [quizPicked, setQuizPicked] = useState<string | null>(null);
+  const [quizScore, setQuizScore] = useState<number>(0);
 
   const filteredSigns = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list: ISLSignItem[];
 
     if (q.length > 0) {
-      list = MOBILE_ISL_SIGNS.filter(
+      list = MOBILE_LEARN_WORD_SIGNS.filter(
         (s) =>
           s.name.toLowerCase().includes(q) ||
           s.category.toLowerCase().includes(q) ||
@@ -60,12 +70,12 @@ export default function LearnScreen() {
       );
     } else if (selectedTab === 'Quick12') {
       const quickSet = new Set(IMPORTANT_QUICK_SIGN_NAMES);
-      const quick = MOBILE_ISL_SIGNS.filter((s) => quickSet.has(s.name));
-      list = quick.length > 0 ? quick : MOBILE_ISL_SIGNS.slice(0, 12);
+      const quick = MOBILE_LEARN_WORD_SIGNS.filter((s) => quickSet.has(s.name));
+      list = quick.length > 0 ? quick : MOBILE_LEARN_WORD_SIGNS.slice(0, 12);
     } else if (selectedTab === 'All') {
-      list = MOBILE_ISL_SIGNS;
+      list = MOBILE_LEARN_WORD_SIGNS;
     } else {
-      list = MOBILE_ISL_SIGNS.filter((s) => s.category === selectedTab);
+      list = MOBILE_LEARN_WORD_SIGNS.filter((s) => s.category === selectedTab);
     }
 
     return list;
@@ -73,28 +83,50 @@ export default function LearnScreen() {
 
   const safeIndex =
     filteredSigns.length > 0 ? Math.min(activeIndex, filteredSigns.length - 1) : 0;
-  const activeSign = filteredSigns[safeIndex] || MOBILE_ISL_SIGNS[0];
+  const activeSign = filteredSigns[safeIndex] || MOBILE_LEARN_WORD_SIGNS[0];
 
   const handleSelectTab = (tab: FilterTab) => {
     setSelectedTab(tab);
     setActiveIndex(0);
+    setFlashRevealed(false);
   };
 
-  const handleSpeak = (item: ISLSignItem) => {
-    speakSentence(item.name);
+  const handleSpeak = (item: ISLSignItem, slow = false) => {
+    speakSentence(item.name, slow ? { rate: 0.72 } : undefined);
+  };
+
+  const toggleLearned = (id: string) => {
+    setLearnedIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  };
+
+  const startWordQuiz = () => {
+    const pool = filteredSigns.length >= 4 ? filteredSigns : MOBILE_LEARN_WORD_SIGNS;
+    const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(5, pool.length));
+    const deck = picked.map((target) => {
+      const distractors = MOBILE_LEARN_WORD_SIGNS.filter((s) => s.id !== target.id)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map((s) => s.name);
+      return { target, options: [target.name, ...distractors].sort(() => Math.random() - 0.5) };
+    });
+    setQuizDeck(deck);
+    setQuizIndex(0);
+    setQuizPicked(null);
+    setQuizScore(0);
+    setLearnMethod('quiz');
   };
 
   const renderHeaderSection = () => (
     <View style={styles.headerBlock}>
-      {/* Info Banner confirming real-life signs only (no alphabetics) */}
+      {/* Info Banner confirming real-life word signs only (no numbers or alphabets) */}
       <View style={styles.infoBanner}>
         <Sparkles size={16} color={colors.secondary} />
         <View style={{ flex: 1 }}>
           <Text style={styles.infoTitle}>
-            Visual Sign Identifier · {MOBILE_ISL_SIGNS.length} Real-Life Signs
+            Word Sign Learning · {MOBILE_LEARN_WORD_SIGNS.length} Real-Life Words
           </Text>
           <Text style={styles.infoSub}>
-            Words, numbers & daily emergencies only (no A–Z alphabet letters). Tap any sign to see its hand diagram and hear the word.
+            Word &amp; daily phrase signs only (zero numbers or A–Z letters). Learned {learnedIds.length}/{MOBILE_LEARN_WORD_SIGNS.length}. Choose a learning method below.
           </Text>
         </View>
       </View>
@@ -108,8 +140,9 @@ export default function LearnScreen() {
           onChangeText={(txt) => {
             setSearchQuery(txt);
             setActiveIndex(0);
+            setFlashRevealed(false);
           }}
-          placeholder="Search any sign (Water, Help, Hospital, Mother, 5...)"
+          placeholder="Search any word (Water, Help, Hospital, Happy, Mother...)"
           placeholderTextColor={colors.textMuted}
         />
         {searchQuery.length > 0 && (
@@ -141,100 +174,249 @@ export default function LearnScreen() {
         })}
       </ScrollView>
 
-      {/* Featured Interactive Sign Identifier Card */}
-      {activeSign && (
+      {/* Learning Method Selector */}
+      <View style={styles.methodRow}>
+        <TouchableOpacity
+          style={[styles.methodChip, learnMethod === 'step' && styles.methodChipActive]}
+          onPress={() => setLearnMethod('step')}
+        >
+          <BookOpen size={14} color={learnMethod === 'step' ? '#FFFFFF' : colors.secondary} />
+          <Text style={[styles.methodText, learnMethod === 'step' && styles.filterTextActive]}>
+            Step Lesson
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.methodChip, learnMethod === 'flashcard' && styles.methodChipActive]}
+          onPress={() => {
+            setFlashRevealed(false);
+            setLearnMethod('flashcard');
+          }}
+        >
+          <Layers size={14} color={learnMethod === 'flashcard' ? '#FFFFFF' : colors.secondary} />
+          <Text style={[styles.methodText, learnMethod === 'flashcard' && styles.filterTextActive]}>
+            Flashcard Flip
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.methodChip, learnMethod === 'quiz' && styles.methodChipActive]}
+          onPress={startWordQuiz}
+        >
+          <Trophy size={14} color={learnMethod === 'quiz' ? '#FFFFFF' : colors.warning} />
+          <Text style={[styles.methodText, learnMethod === 'quiz' && styles.filterTextActive]}>
+            Word Quiz
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Interactive Quiz Card OR Step/Flashcard Sign Card */}
+      {learnMethod === 'quiz' && quizDeck.length > 0 ? (
         <Card style={styles.featuredCard}>
           <View style={styles.featuredTopRow}>
             <View style={styles.catBadge}>
-              <Text style={styles.catText}>{activeSign.category}</Text>
+              <Text style={styles.catText}>
+                Word Quiz {Math.min(quizIndex + 1, quizDeck.length)}/{quizDeck.length}
+              </Text>
             </View>
-            <Text style={styles.counterText}>
-              Sign {safeIndex + 1} of {Math.max(filteredSigns.length, 1)}
-            </Text>
-            <View
-              style={[
-                styles.diffBadge,
-                {
-                  borderColor:
-                    activeSign.difficulty === 'Easy' ? colors.accent : colors.warning,
-                },
-              ]}
-            >
-              <Text
+            <Text style={styles.counterText}>Score: {quizScore}/{quizDeck.length}</Text>
+          </View>
+          {quizIndex >= quizDeck.length ? (
+            <View style={{ alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md }}>
+              <Trophy size={32} color={colors.warning} />
+              <Text style={styles.infoTitle}>
+                Quiz Complete! Score {quizScore} / {quizDeck.length}
+              </Text>
+              <TouchableOpacity style={styles.speakBtn} onPress={startWordQuiz}>
+                <Text style={styles.speakBtnText}>Play New 5-Word Quiz</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            (() => {
+              const qItem = quizDeck[quizIndex];
+              return (
+                <View style={{ gap: spacing.sm }}>
+                  <HandSignDiagram sign={qItem.target} />
+                  <Text style={styles.featuredDesc}>Which word matches this hand diagram?</Text>
+                  {qItem.options.map((opt) => {
+                    const isPicked = quizPicked === opt;
+                    const isAnswer = opt === qItem.target.name;
+                    const bg =
+                      quizPicked !== null
+                        ? isAnswer
+                          ? 'rgba(16,185,129,0.22)'
+                          : isPicked
+                          ? 'rgba(239,68,68,0.2)'
+                          : colors.background
+                        : colors.background;
+                    return (
+                      <TouchableOpacity
+                        key={opt}
+                        disabled={quizPicked !== null}
+                        onPress={() => {
+                          setQuizPicked(opt);
+                          if (isAnswer) {
+                            setQuizScore((s) => s + 1);
+                            toggleLearned(qItem.target.id);
+                            handleSpeak(qItem.target, true);
+                          }
+                        }}
+                        style={[styles.hintBox, { backgroundColor: bg }]}
+                      >
+                        <Text style={[styles.hintText, { fontWeight: '800' }]}>{opt}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                  {quizPicked !== null && (
+                    <TouchableOpacity
+                      style={styles.practiceBtn}
+                      onPress={() => {
+                        setQuizIndex((i) => i + 1);
+                        setQuizPicked(null);
+                      }}
+                    >
+                      <Text style={styles.speakBtnText}>
+                        {quizIndex + 1 >= quizDeck.length ? 'Finish Quiz' : 'Next Word'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              );
+            })()
+          )}
+        </Card>
+      ) : (
+        activeSign && (
+          <Card style={styles.featuredCard}>
+            <View style={styles.featuredTopRow}>
+              <View style={styles.catBadge}>
+                <Text style={styles.catText}>{activeSign.category}</Text>
+              </View>
+              <Text style={styles.counterText}>
+                Word {safeIndex + 1} of {Math.max(filteredSigns.length, 1)}
+              </Text>
+              <View
                 style={[
-                  styles.diffText,
+                  styles.diffBadge,
                   {
-                    color:
+                    borderColor:
                       activeSign.difficulty === 'Easy' ? colors.accent : colors.warning,
                   },
                 ]}
               >
-                {activeSign.difficulty}
-              </Text>
+                <Text
+                  style={[
+                    styles.diffText,
+                    {
+                      color:
+                        activeSign.difficulty === 'Easy' ? colors.accent : colors.warning,
+                    },
+                  ]}
+                >
+                  {activeSign.difficulty}
+                </Text>
+              </View>
             </View>
-          </View>
 
-          <HandSignDiagram sign={activeSign} />
+            {learnMethod === 'flashcard' && !flashRevealed ? (
+              <TouchableOpacity
+                style={[styles.hintBox, { alignItems: 'center', paddingVertical: 28 }]}
+                onPress={() => {
+                  setFlashRevealed(true);
+                  handleSpeak(activeSign, true);
+                }}
+              >
+                <Layers size={28} color={colors.secondary} />
+                <Text style={[styles.signName, { marginTop: 8 }]}>{activeSign.name}</Text>
+                <Text style={[styles.featuredDesc, { textAlign: 'center', marginTop: 4 }]}>
+                  Practice this sign from memory, then tap here to reveal the hand picture and steps.
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <>
+                <HandSignDiagram sign={activeSign} />
+                <Text style={styles.featuredDesc}>{activeSign.description}</Text>
+                <View style={styles.hintBox}>
+                  <Text style={styles.hintTitle}>HOW TO DO THIS SIGN</Text>
+                  <Text style={styles.hintText}>{activeSign.gestureHint}</Text>
+                </View>
+              </>
+            )}
 
-          <Text style={styles.featuredDesc}>{activeSign.description}</Text>
+            <View style={styles.featuredActions}>
+              <TouchableOpacity
+                style={styles.speakBtn}
+                onPress={() => handleSpeak(activeSign, true)}
+              >
+                <Volume2 size={18} color="#FFFFFF" />
+                <Text style={styles.speakBtnText}>Hear Slow</Text>
+              </TouchableOpacity>
 
-          <View style={styles.hintBox}>
-            <Text style={styles.hintTitle}>👉 HOW TO DO THIS SIGN</Text>
-            <Text style={styles.hintText}>{activeSign.gestureHint}</Text>
-          </View>
+              <TouchableOpacity
+                style={styles.practiceBtn}
+                onPress={() => {
+                  toggleLearned(activeSign.id);
+                  if (safeIndex < filteredSigns.length - 1) {
+                    setActiveIndex((i) => i + 1);
+                    setFlashRevealed(false);
+                  } else {
+                    router.push({
+                      pathname: '/(tabs)/translate',
+                      params: { sign: activeSign.name, category: activeSign.category },
+                    });
+                  }
+                }}
+              >
+                <CheckCircle2 size={18} color="#FFFFFF" />
+                <Text style={styles.speakBtnText}>Got It &amp; Next</Text>
+              </TouchableOpacity>
+            </View>
 
-          <View style={styles.featuredActions}>
-            <TouchableOpacity
-              style={styles.speakBtn}
-              onPress={() => handleSpeak(activeSign)}
-            >
-              <Volume2 size={18} color="#FFFFFF" />
-              <Text style={styles.speakBtnText}>Hear Sign</Text>
-            </TouchableOpacity>
+            <View style={styles.navRow}>
+              <TouchableOpacity
+                style={[styles.navBtn, safeIndex <= 0 && styles.navBtnDisabled]}
+                disabled={safeIndex <= 0}
+                onPress={() => {
+                  setFlashRevealed(false);
+                  setActiveIndex((i) => Math.max(0, i - 1));
+                }}
+              >
+                <ChevronLeft size={18} color={colors.textPrimary} />
+                <Text style={styles.navBtnText}>Previous</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.practiceBtn}
-              onPress={() =>
-                router.push({
-                  pathname: '/(tabs)/translate',
-                  params: { sign: activeSign.name, category: activeSign.category },
-                })
-              }
-            >
-              <Camera size={18} color="#FFFFFF" />
-              <Text style={styles.speakBtnText}>Camera Check</Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                style={styles.navBtn}
+                onPress={() =>
+                  router.push({
+                    pathname: '/(tabs)/translate',
+                    params: { sign: activeSign.name, category: activeSign.category },
+                  })
+                }
+              >
+                <Camera size={16} color={colors.secondary} />
+                <Text style={styles.navBtnText}>Camera Check</Text>
+              </TouchableOpacity>
 
-          <View style={styles.navRow}>
-            <TouchableOpacity
-              style={[styles.navBtn, safeIndex <= 0 && styles.navBtnDisabled]}
-              disabled={safeIndex <= 0}
-              onPress={() => setActiveIndex((i) => Math.max(0, i - 1))}
-            >
-              <ChevronLeft size={18} color={colors.textPrimary} />
-              <Text style={styles.navBtnText}>Previous</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.navBtn,
-                safeIndex >= filteredSigns.length - 1 && styles.navBtnDisabled,
-              ]}
-              disabled={safeIndex >= filteredSigns.length - 1}
-              onPress={() =>
-                setActiveIndex((i) => Math.min(filteredSigns.length - 1, i + 1))
-              }
-            >
-              <Text style={styles.navBtnText}>Next Sign</Text>
-              <ChevronRight size={18} color={colors.textPrimary} />
-            </TouchableOpacity>
-          </View>
-        </Card>
+              <TouchableOpacity
+                style={[
+                  styles.navBtn,
+                  safeIndex >= filteredSigns.length - 1 && styles.navBtnDisabled,
+                ]}
+                disabled={safeIndex >= filteredSigns.length - 1}
+                onPress={() => {
+                  setFlashRevealed(false);
+                  setActiveIndex((i) => Math.min(filteredSigns.length - 1, i + 1));
+                }}
+              >
+                <Text style={styles.navBtnText}>Next</Text>
+                <ChevronRight size={18} color={colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
+          </Card>
+        )
       )}
 
       <Text style={styles.listHeading}>
-        ALL MATCHING SIGNS ({filteredSigns.length}) · TAP TO IDENTIFY & INSPECT
+        ALL MATCHING WORD SIGNS ({filteredSigns.length}) · TAP TO LEARN
       </Text>
     </View>
   );
@@ -373,6 +555,32 @@ const styles = StyleSheet.create({
   },
   filterTextActive: {
     color: '#FFFFFF',
+  },
+  methodRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  methodChip: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.surfaceBorder,
+  },
+  methodChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  methodText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.textSecondary,
   },
   featuredCard: {
     gap: spacing.sm,

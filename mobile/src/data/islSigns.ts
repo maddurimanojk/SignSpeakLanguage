@@ -1234,8 +1234,492 @@ export const MOBILE_ISL_SIGNS: ISLSignItem[] = [
     "description": "Time reference for soon.",
     "gestureHint": "Touch chin with F-hand or flick thumb lightly.",
     "difficulty": "Medium"
+  },
+  {
+    "id": "isl_181",
+    "name": "Uncle",
+    "category": "People",
+    "description": "ISL sign for uncle.",
+    "gestureHint": "Touch temple with open U-fingers and nod slightly forward.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_182",
+    "name": "Aunt",
+    "category": "People",
+    "description": "ISL sign for aunt.",
+    "gestureHint": "Touch chin lightly with open A-hand or curved fingers.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_183",
+    "name": "Cousin",
+    "category": "People",
+    "description": "ISL sign for cousin.",
+    "gestureHint": "Shake C-hand gently near side of cheek.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_184",
+    "name": "Husband",
+    "category": "People",
+    "description": "ISL sign for husband.",
+    "gestureHint": "Touch forehead then clasp both hands gently together.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_185",
+    "name": "Wife",
+    "category": "People",
+    "description": "ISL sign for wife.",
+    "gestureHint": "Touch chin then clasp both hands gently together.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_186",
+    "name": "Son",
+    "category": "People",
+    "description": "ISL sign for son.",
+    "gestureHint": "Touch forehead then lower open hand to cradle height.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_187",
+    "name": "Daughter",
+    "category": "People",
+    "description": "ISL sign for daughter.",
+    "gestureHint": "Touch chin then lower open hand to cradle height.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_188",
+    "name": "Boss / Manager",
+    "category": "People",
+    "description": "ISL sign for boss or manager.",
+    "gestureHint": "Tap curved hand lightly onto opposite shoulder.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_189",
+    "name": "Driver",
+    "category": "People",
+    "description": "ISL sign for driver.",
+    "gestureHint": "Grip imaginary steering wheel with both fists turning slightly.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_190",
+    "name": "Farmer",
+    "category": "People",
+    "description": "ISL sign for farmer.",
+    "gestureHint": "Draw thumb from chin down along jaw then mimic planting.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_191",
+    "name": "Shopkeeper",
+    "category": "People",
+    "description": "ISL sign for shopkeeper or seller.",
+    "gestureHint": "Bounce flat hands forward twice then point to person.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_192",
+    "name": "Worker",
+    "category": "People",
+    "description": "ISL sign for worker or staff.",
+    "gestureHint": "Tap wrist sides alternately with both fists.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_193",
+    "name": "Mango",
+    "category": "Food",
+    "description": "ISL sign for mango.",
+    "gestureHint": "Pinch fingers near cheek and pull down gently like peeling fruit.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_194",
+    "name": "Orange",
+    "category": "Food",
+    "description": "ISL sign for orange.",
+    "gestureHint": "Squeeze C-hand repeatedly near chin/mouth.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_195",
+    "name": "Potato",
+    "category": "Food",
+    "description": "ISL sign for potato.",
+    "gestureHint": "Tap bent two fingers onto back of opposite fist.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_196",
+    "name": "Tomato",
+    "category": "Food",
+    "description": "ISL sign for tomato.",
+    "gestureHint": "Touch lips with index finger then slice down through opposite fist.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_197",
+    "name": "Onion",
+    "category": "Food",
+    "description": "ISL sign for onion.",
+    "gestureHint": "Twist knuckle lightly near outer corner of eye.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_198",
+    "name": "Egg",
+    "category": "Food",
+    "description": "ISL sign for egg.",
+    "gestureHint": "Tap crossed middle fingers gently and split palms outward.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_199",
+    "name": "Dal / Lentils",
+    "category": "Food",
+    "description": "ISL sign for dal or lentils.",
+    "gestureHint": "Rub pinched fingertips lightly then scoop toward mouth.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_200",
+    "name": "Curd / Yogurt",
+    "category": "Food",
+    "description": "ISL sign for curd or yogurt.",
+    "gestureHint": "Scoop two fingers into C-cup palm and bring toward mouth.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_201",
+    "name": "Hot Food",
+    "category": "Food",
+    "description": "Indicating hot food or drink.",
+    "gestureHint": "Place clawed hand near mouth then turn palm quickly outward.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_202",
+    "name": "Cold Drink",
+    "category": "Food",
+    "description": "Indicating cold water or cold drink.",
+    "gestureHint": "Clench both fists and shiver lightly near shoulders.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_203",
+    "name": "Full / Satisfied",
+    "category": "Food",
+    "description": "Indicating stomach is full after eating.",
+    "gestureHint": "Slide flat palm upward from stomach up to chin.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_204",
+    "name": "Wash Hands",
+    "category": "Food",
+    "description": "Washing hands before or after meal.",
+    "gestureHint": "Rub both palms together cleanly in circular washing motion.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_205",
+    "name": "Restaurant",
+    "category": "Places",
+    "description": "ISL sign for restaurant or hotel dining.",
+    "gestureHint": "Touch corners of mouth with R-fingers then form room outline.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_206",
+    "name": "Hotel",
+    "category": "Places",
+    "description": "ISL sign for hotel or lodge.",
+    "gestureHint": "Extend H-hand touching upright opposite palm edge.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_207",
+    "name": "ATM",
+    "category": "Places",
+    "description": "ISL sign for ATM cash machine.",
+    "gestureHint": "Mimic inserting card with flat fingers into opposite palm slot.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_208",
+    "name": "Toilet",
+    "category": "Places",
+    "description": "ISL sign for toilet or restroom.",
+    "gestureHint": "Shake T-hand softly left and right twice.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_209",
+    "name": "Bridge",
+    "category": "Places",
+    "description": "ISL sign for bridge or flyover.",
+    "gestureHint": "Touch two fingers to underside of curved opposite forearm.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_210",
+    "name": "Stairs",
+    "category": "Places",
+    "description": "ISL sign for stairs or steps.",
+    "gestureHint": "Step alternating flat hands upward cleanly.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_211",
+    "name": "Gate",
+    "category": "Places",
+    "description": "ISL sign for gate or main entrance.",
+    "gestureHint": "Open both upright flat palms outward like hinged gate doors.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_212",
+    "name": "Room",
+    "category": "Places",
+    "description": "ISL sign for room.",
+    "gestureHint": "Place parallel palms forward then perpendicular to outline box.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_213",
+    "name": "Garden",
+    "category": "Places",
+    "description": "ISL sign for garden or courtyard.",
+    "gestureHint": "Circle curved hand outward while other hand shows blooming fingers.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_214",
+    "name": "Ticket Counter",
+    "category": "Places",
+    "description": "ISL sign for ticket counter.",
+    "gestureHint": "Snap bent fingers over opposite palm edge as if punching ticket.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_215",
+    "name": "Petrol Pump",
+    "category": "Places",
+    "description": "ISL sign for petrol or fuel station.",
+    "gestureHint": "Point thumb downward into opposite O-hand like fuel nozzle.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_216",
+    "name": "Parking",
+    "category": "Places",
+    "description": "ISL sign for vehicle parking area.",
+    "gestureHint": "Drop flat fingers cleanly onto opposite open palm.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_217",
+    "name": "Thief",
+    "category": "Emergency",
+    "description": "Warning of theft or thief.",
+    "gestureHint": "Slide curved index and middle fingers quickly across cheek/mustache line.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_218",
+    "name": "Flood",
+    "category": "Emergency",
+    "description": "Warning of rising flood water.",
+    "gestureHint": "Wiggle fingers of both flat palms while raising steadily upward.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_219",
+    "name": "Earthquake",
+    "category": "Emergency",
+    "description": "Warning of earthquake tremor.",
+    "gestureHint": "Shake both closed fists rapidly side to side.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_220",
+    "name": "Fall Down",
+    "category": "Emergency",
+    "description": "Reporting someone fell down.",
+    "gestureHint": "Tip V-fingers off open opposite palm downward.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_221",
+    "name": "Broken Bone",
+    "category": "Emergency",
+    "description": "Reporting a fracture or broken bone.",
+    "gestureHint": "Hold both fists side by side and twist sharply apart.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_222",
+    "name": "Burn",
+    "category": "Emergency",
+    "description": "Reporting a burn injury.",
+    "gestureHint": "Wiggle fingers upward beneath open palm toward wrist.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_223",
+    "name": "Chest Pain",
+    "category": "Emergency",
+    "description": "Reporting chest tightness or heart pain.",
+    "gestureHint": "Press open palm to chest and twist fist gently.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_224",
+    "name": "Blind Support",
+    "category": "Emergency",
+    "description": "Indicating vision loss or blind assistance.",
+    "gestureHint": "Point two bent fingers gently toward eyes.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_225",
+    "name": "Wheelchair",
+    "category": "Emergency",
+    "description": "Requesting a wheelchair.",
+    "gestureHint": "Circle fists forward beside hips mimicking wheel motion.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_226",
+    "name": "Prescription",
+    "category": "Emergency",
+    "description": "Asking for doctor prescription.",
+    "gestureHint": "Mimic writing across palm then tap wrist pulse.",
+    "difficulty": "Medium"
+  },
+  {
+    "id": "isl_227",
+    "name": "First Aid",
+    "category": "Emergency",
+    "description": "Requesting first aid kit.",
+    "gestureHint": "Trace hospital cross on arm then open box shape.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_228",
+    "name": "Security",
+    "category": "Emergency",
+    "description": "Calling security guard.",
+    "gestureHint": "Cross forearms firmly at chest or point to guard badge.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_229",
+    "name": "Happy",
+    "category": "Phrases",
+    "description": "Expressing happiness or joy.",
+    "gestureHint": "Brush flat palm upward twice across chest with smile.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_230",
+    "name": "Sad",
+    "category": "Phrases",
+    "description": "Expressing sadness.",
+    "gestureHint": "Slide both open palms gently downward in front of face.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_231",
+    "name": "Angry",
+    "category": "Phrases",
+    "description": "Expressing anger.",
+    "gestureHint": "Pull curved claw fingers outward from chest/face.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_232",
+    "name": "Tired",
+    "category": "Phrases",
+    "description": "Expressing tiredness or fatigue.",
+    "gestureHint": "Rest fingertips on chest and drop shoulders downward.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_233",
+    "name": "Sleep",
+    "category": "Phrases",
+    "description": "Indicating sleep or needing rest.",
+    "gestureHint": "Draw open palm downward toward closed fist near chin/cheek.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_234",
+    "name": "Wake Up",
+    "category": "Phrases",
+    "description": "Indicating waking up.",
+    "gestureHint": "Snap thumb and index open near eyes.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_235",
+    "name": "Love",
+    "category": "Phrases",
+    "description": "Expressing love or affection.",
+    "gestureHint": "Cross both closed fists warmly over chest.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_236",
+    "name": "Buy",
+    "category": "Phrases",
+    "description": "Action sign for buying something.",
+    "gestureHint": "Place back of hand on open palm and swing forward outward.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_237",
+    "name": "Open",
+    "category": "Phrases",
+    "description": "Action sign for opening.",
+    "gestureHint": "Place flat palms edge-to-edge and swing wide open.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_238",
+    "name": "Close",
+    "category": "Phrases",
+    "description": "Action sign for closing.",
+    "gestureHint": "Swing flat palms from open position smoothly together.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_239",
+    "name": "Clean",
+    "category": "Phrases",
+    "description": "Action sign for clean or neat.",
+    "gestureHint": "Brush flat right palm smoothly across open left palm.",
+    "difficulty": "Easy"
+  },
+  {
+    "id": "isl_240",
+    "name": "Finish / Done",
+    "category": "Phrases",
+    "description": "Indicating completion or finished.",
+    "gestureHint": "Hold both 5-hands upward and flick wrists outward.",
+    "difficulty": "Easy"
   }
 ];
+
+export const MOBILE_LEARN_WORD_SIGNS: ISLSignItem[] = MOBILE_ISL_SIGNS.filter(
+  (s) => s.category !== 'Basic' && !/^(Letter\s+[A-Z]|Number\s+\d+|\d+)$/i.test(s.name)
+);
 
 export const IMPORTANT_QUICK_SIGN_NAMES: string[] = [
   "Hello / Namaste",

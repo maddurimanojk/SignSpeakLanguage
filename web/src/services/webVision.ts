@@ -229,9 +229,9 @@ async function createHandLandmarker(runningMode: 'VIDEO' | 'IMAGE'): Promise<Han
         },
         runningMode,
         numHands: 2,
-        minHandDetectionConfidence: 0.65,
-        minHandPresenceConfidence: 0.65,
-        minTrackingConfidence: 0.55,
+        minHandDetectionConfidence: 0.56,
+        minHandPresenceConfidence: 0.56,
+        minTrackingConfidence: 0.48,
       });
     } catch {
       return await HandLandmarker.createFromOptions(vision, {
@@ -241,9 +241,9 @@ async function createHandLandmarker(runningMode: 'VIDEO' | 'IMAGE'): Promise<Han
         },
         runningMode,
         numHands: 2,
-        minHandDetectionConfidence: 0.65,
-        minHandPresenceConfidence: 0.65,
-        minTrackingConfidence: 0.55,
+        minHandDetectionConfidence: 0.56,
+        minHandPresenceConfidence: 0.56,
+        minTrackingConfidence: 0.48,
       });
     }
   } catch (err) {
@@ -515,7 +515,7 @@ export async function detectWebVideoFrame(
   const result = resolvedVideoLandmarker.detectForVideo(video, nowMs);
 
   const handScore = result?.handednesses?.[0]?.[0]?.score ?? 1;
-  if (!result?.landmarks || result.landmarks.length === 0 || result.landmarks[0].length < 21 || handScore < 0.62) {
+  if (!result?.landmarks || result.landmarks.length === 0 || result.landmarks[0].length < 21 || handScore < 0.56) {
     return {
       sign: 'NO_HAND_DETECTED',
       confidence: 0,

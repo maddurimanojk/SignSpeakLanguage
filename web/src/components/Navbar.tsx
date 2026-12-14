@@ -13,6 +13,9 @@ import {
   Eye,
   Type,
   Download,
+  LogIn,
+  LogOut,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchBackendHealth, isInternetOnline, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL } from '../services/api';
@@ -25,7 +28,13 @@ export const Navbar: React.FC = () => {
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, isAuthenticated, settings, updateSettings } = useAuth();
+  const { user, isAuthenticated, logout, settings, updateSettings } = useAuth();
+
+  const handleLogout = () => {
+    logout();
+    setMobileMenuOpen(false);
+    navigate('/login');
+  };
 
   const navLinks = [
     { name: 'Home', path: '/' },
@@ -123,7 +132,7 @@ export const Navbar: React.FC = () => {
                 key={link.path}
                 to={link.path}
                 aria-current={isActive(link.path) ? 'page' : undefined}
-                className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition-all ${
+                className={`px-2.5 xl:px-3.5 py-2 rounded-xl text-sm font-semibold transition-all whitespace-nowrap ${
                   isActive(link.path)
                     ? 'text-white bg-slate-800/90 border border-slate-700 shadow-sm'
                     : 'text-slate-300 hover:text-white hover:bg-slate-900'
@@ -303,21 +312,60 @@ export const Navbar: React.FC = () => {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 hover:text-white text-xs font-bold"
                 >
                   <LayoutDashboard className="w-4 h-4 text-cyan-400" aria-hidden="true" />
-                  {user?.fullName?.split(' ')[0] || 'Account'}
+                  <span>{user?.fullName?.split(' ')[0] || 'Account'}</span>
                 </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Log Out"
+                  aria-label="Log Out"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 hover:bg-rose-500/25 hover:text-white text-xs font-bold transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Log Out</span>
+                </button>
               </div>
             ) : (
-              <Link
-                to="/login"
-                className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-slate-700 text-xs font-bold text-slate-200 hover:text-white transition-colors"
-              >
-                Log In
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-500/50 text-xs font-bold text-slate-100 hover:text-white transition-colors"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+                  <span>Log In</span>
+                </Link>
+                <Link
+                  to="/signup"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-xs font-extrabold text-white hover:opacity-95 transition-opacity"
+                >
+                  <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Sign Up</span>
+                </Link>
+              </div>
             )}
           </div>
 
-          {/* Mobile Menu Toggle */}
+          {/* Mobile Compact Auth + Menu Toggle */}
           <div className="lg:hidden flex items-center gap-2">
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Log Out"
+                className="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs font-bold"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Log Out</span>
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                className="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-xs font-bold"
+              >
+                <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Log In</span>
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -367,6 +415,48 @@ export const Navbar: React.FC = () => {
               <Eye className="w-4 h-4" />
               Contrast: {settings.highContrast ? 'ON' : 'OFF'}
             </button>
+          </div>
+
+          <div className="pt-2 grid grid-cols-2 gap-2">
+            {isAuthenticated ? (
+              <>
+                <Link
+                  to="/dashboard"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-2.5 px-3 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-cyan-300 flex items-center justify-center gap-1.5"
+                >
+                  <LayoutDashboard className="w-4 h-4" />
+                  {user?.fullName?.split(' ')[0] || 'Account'}
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="py-2.5 px-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs font-bold text-rose-300 flex items-center justify-center gap-1.5"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Log Out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-2.5 px-3 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-white flex items-center justify-center gap-1.5"
+                >
+                  <LogIn className="w-4 h-4 text-cyan-400" />
+                  Log In
+                </Link>
+                <Link
+                  to="/signup"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-xs font-extrabold text-white flex items-center justify-center gap-1.5"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  Sign Up
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -5,6 +5,7 @@ import {
   Volume2,
   ShieldCheck,
   Save,
+  LogIn,
   LogOut,
   CheckCircle,
   Globe,
@@ -12,6 +13,7 @@ import {
   Accessibility,
   RefreshCw,
   AlertTriangle,
+  UserPlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -479,10 +481,32 @@ export const Settings: React.FC = () => {
               <User className="w-5 h-5" aria-hidden="true" />
               Account & Session Profile
             </div>
-            {!isAuthenticated && (
-              <Link to="/login" className="text-xs font-bold text-cyan-400 hover:text-cyan-300">
-                Sign In / Create Account →
-              </Link>
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={logout}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 hover:bg-rose-500/25 hover:text-white text-xs font-bold transition-all"
+              >
+                <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                Log Out
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-500/50 text-xs font-bold text-slate-100"
+                >
+                  <LogIn className="w-3.5 h-3.5 text-cyan-400" aria-hidden="true" />
+                  Log In
+                </Link>
+                <Link
+                  to="/signup"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-xs font-bold text-cyan-300 hover:bg-cyan-500/25"
+                >
+                  <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                  Sign Up
+                </Link>
+              </div>
             )}
           </div>
 

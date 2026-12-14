@@ -130,6 +130,7 @@ export const Translate: React.FC = () => {
   }, [selectedCategory]);
 
   useEffect(() => {
+    void initWebHandLandmarker();
     return () => {
       if (speechRecognitionRef.current) {
         try {
@@ -290,7 +291,7 @@ export const Translate: React.FC = () => {
         stableSignRef.current = { ...prevStable, sign: res.sign, count: nextCount };
 
         // Commit & speak only once per sign until the gesture changes to a different sign
-        if ((immediate || nextCount >= 2) && res.sign !== stableSignRef.current.lastCommitted) {
+        if ((immediate || res.confidence >= 0.68 || nextCount >= 2) && res.sign !== stableSignRef.current.lastCommitted) {
           stableSignRef.current.lastCommitted = res.sign;
           setSentenceWords((prev) =>
             prev.length === 0 || prev[prev.length - 1] !== res.sign ? [...prev, res.sign] : prev
@@ -383,11 +384,11 @@ export const Translate: React.FC = () => {
       }
 
       if (loopActiveRef.current) {
-        intervalRef.current = setTimeout(tick, 55);
+        intervalRef.current = setTimeout(tick, 16);
       }
     };
 
-    intervalRef.current = setTimeout(tick, 40);
+    intervalRef.current = setTimeout(tick, 16);
   }, [handlePredictionResponse]);
 
   const startPhoneBridgeLoop = useCallback(() => {
@@ -495,7 +496,7 @@ export const Translate: React.FC = () => {
         let stream: MediaStream | null = null;
         const attempts: MediaStreamConstraints[] = deviceToUse
           ? [
-              { video: { deviceId: { exact: deviceToUse }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+              { video: { deviceId: { exact: deviceToUse }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false },
               { video: { deviceId: { exact: deviceToUse } }, audio: false },
               { video: true, audio: false },
             ]

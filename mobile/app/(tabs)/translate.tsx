@@ -56,7 +56,7 @@ export default function TranslateScreen() {
   );
 
   const cameraRef = useRef<CameraView | null>(null);
-  const debouncerRef = useRef<TemporalDebouncer>(new TemporalDebouncer(700, 0.55));
+  const debouncerRef = useRef<TemporalDebouncer>(new TemporalDebouncer(220, 0.55));
   const sentenceBuilderRef = useRef<SentenceBuilder>(new SentenceBuilder());
   const backendUrlRef = useRef<string>(DEFAULT_ONLINE_URL);
   const prevLandmarksRef = useRef<[number, number][] | null>(null);
@@ -80,6 +80,10 @@ export default function TranslateScreen() {
   }, [selectedScope]);
 
   useEffect(() => {
+    const nativeDetector = NativeModules.HandLandmarkerModule;
+    if (nativeDetector && typeof nativeDetector.warmup === 'function') {
+      void nativeDetector.warmup().catch(() => {});
+    }
     async function initSettings() {
       const settings = await getAppSettings();
       backendUrlRef.current = settings.backendUrl;
@@ -133,7 +137,7 @@ export default function TranslateScreen() {
     }
     setTimeout(() => {
       setCameraReady(true);
-    }, 250);
+    }, 60);
   };
 
   const captureAndPredictFrame = async () => {
@@ -147,7 +151,7 @@ export default function TranslateScreen() {
       if (nativeDetector && typeof nativeDetector.detectFromUri === 'function') {
         const photo = await cameraRef.current.takePictureAsync({
           base64: false,
-          quality: 0.4,
+          quality: 0.28,
           shutterSound: false,
           skipProcessing: true,
         });
@@ -165,7 +169,7 @@ export default function TranslateScreen() {
       } else {
         const photo = await cameraRef.current.takePictureAsync({
           base64: true,
-          quality: 0.25,
+          quality: 0.15,
           shutterSound: false,
           skipProcessing: true,
         });
@@ -211,10 +215,10 @@ export default function TranslateScreen() {
         if (!loopActiveRef.current) return;
         await captureAndPredictFrame();
         if (loopActiveRef.current) {
-          timerRef.current = setTimeout(step, 120);
+          timerRef.current = setTimeout(step, 20);
         }
       };
-      timerRef.current = setTimeout(step, 120);
+      timerRef.current = setTimeout(step, 20);
     } else {
       stopTimer();
     }

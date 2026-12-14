@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Camera, Clock, BookOpen, BarChart3, Settings, ShieldCheck, Sparkles, User, Award, ArrowUpRight, Activity } from 'lucide-react';
+import { Camera, Clock, BookOpen, BarChart3, Settings, ShieldCheck, Sparkles, User, Award, ArrowUpRight, Activity, LogIn, LogOut, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchBackendHealth, isInternetOnline } from '../services/api';
 import { BackendHealthResponse } from '../types';
 
 export const Dashboard: React.FC = () => {
-  const { user, userHistory, settings } = useAuth();
+  const { user, isAuthenticated, logout, userHistory, settings } = useAuth();
   const [health, setHealth] = useState<BackendHealthResponse | null>(null);
   const [isBackendOnline, setIsBackendOnline] = useState<boolean>(false);
   const [isNetworkOnline, setIsNetworkOnline] = useState<boolean>(isInternetOnline());
@@ -67,6 +67,33 @@ export const Dashboard: React.FC = () => {
               <Camera className="w-5 h-5" />
               Start Translation
             </Link>
+            {isAuthenticated ? (
+              <button
+                type="button"
+                onClick={logout}
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/35 text-rose-300 hover:bg-rose-500/25 hover:text-white font-bold text-sm transition-all"
+              >
+                <LogOut className="w-4 h-4" />
+                Log Out
+              </button>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-900 border border-slate-700 hover:border-cyan-500/50 text-slate-100 font-bold text-sm transition-all"
+                >
+                  <LogIn className="w-4 h-4 text-cyan-400" />
+                  Log In
+                </Link>
+                <Link
+                  to="/signup"
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-900 border border-cyan-500/40 hover:bg-cyan-500/15 text-cyan-300 font-bold text-sm transition-all"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  Sign Up
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>

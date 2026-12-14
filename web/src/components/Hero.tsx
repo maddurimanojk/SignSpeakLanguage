@@ -39,7 +39,7 @@ export const Hero: React.FC = () => {
             </p>
 
             {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center lg:justify-start gap-4 pt-2">
               <Link
                 to="/translate"
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-base shadow-xl shadow-primary/25 hover:shadow-primary/40 hover:scale-[1.02] transition-all"
@@ -49,10 +49,17 @@ export const Hero: React.FC = () => {
               </Link>
 
               <Link
-                to="/settings"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl glass-panel text-slate-200 hover:text-white font-semibold text-base border border-slate-700 hover:border-slate-500 transition-all hover:bg-slate-800/80"
+                to="/app"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25 font-bold text-base transition-all"
               >
-                Online & Accessibility Setup
+                Mobile APK &amp; Expo Go
+              </Link>
+
+              <Link
+                to="/settings"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl glass-panel text-slate-200 hover:text-white font-semibold text-base border border-slate-700 hover:border-slate-500 transition-all hover:bg-slate-800/80"
+              >
+                Online &amp; Accessibility Setup
               </Link>
             </div>
 

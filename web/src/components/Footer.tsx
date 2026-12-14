@@ -42,13 +42,22 @@ export const Footer: React.FC = () => {
             <h4 className="text-xs font-bold text-white uppercase tracking-wider">Resources</h4>
             <div className="flex flex-col gap-2 text-xs">
               <a
-                href="https://github.com"
+                href="https://github.com/maddurimanojk/SignSpeakLanguage"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-2 text-slate-300 hover:text-white transition-colors"
               >
                 <Github className="w-4 h-4 text-slate-400" />
                 SignSpeak AI Monorepo Repository
+              </a>
+              <a
+                href="https://github.com/maddurimanojk/SignSpeakLanguage/releases/download/v1.0.15/SignSpeak-Expo.apk"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 text-emerald-400 hover:text-emerald-300 font-semibold transition-colors"
+              >
+                <FileText className="w-4 h-4" />
+                Download Android APK (v1.0.15 · Expo 58.0.7)
               </a>
               <a
                 href="#about"

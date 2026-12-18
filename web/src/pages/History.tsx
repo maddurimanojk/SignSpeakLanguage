@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Clock, Search, Trash2, Volume2, ShieldCheck, Filter, ArrowUpRight } from 'lucide-react';
+import { Clock, Search, Trash2, Volume2, Filter, Wifi, WifiOff, RefreshCw } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const History: React.FC = () => {
-  const { userHistory, deleteTranslationRecord, clearUserHistory, settings } = useAuth();
+  const { userHistory, deleteTranslationRecord, clearUserHistory, settings, syncState, syncHistoryNow } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [minConfidenceFilter, setMinConfidenceFilter] = useState<number>(0);
 
@@ -34,23 +34,56 @@ export const History: React.FC = () => {
             Translation History
           </h1>
           <p className="text-sm text-slate-400">
-            Personal persistent log of translated sign sentences and AI confidence metrics
+            Wireless auto-synced log across Localhost, Vercel Web, Expo Go, and Android APK
           </p>
         </div>
 
-        {userHistory.length > 0 && (
-          <button
-            onClick={() => {
-              if (window.confirm('Are you sure you want to clear your entire translation history?')) {
-                clearUserHistory();
-              }
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/30 font-bold text-xs transition-all"
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-extrabold ${
+              syncState.status === 'synced'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                : syncState.status === 'syncing'
+                ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
+                : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+            }`}
           >
-            <Trash2 className="w-4 h-4" />
-            Clear All History
+            {syncState.status === 'offline' ? (
+              <WifiOff className="w-3.5 h-3.5" />
+            ) : (
+              <Wifi className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {syncState.status === 'synced'
+                ? `Wireless Synced · Rev ${syncState.appRevision}`
+                : syncState.status === 'syncing'
+                ? 'Syncing...'
+                : 'Offline Queue'}
+            </span>
+          </div>
+
+          <button
+            onClick={() => void syncHistoryNow()}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-cyan-300 hover:border-cyan-500/40 font-bold text-xs transition-all"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Sync Now
           </button>
-        )}
+
+          {userHistory.length > 0 && (
+            <button
+              onClick={() => {
+                if (window.confirm('Are you sure you want to clear your entire translation history across all devices?')) {
+                  clearUserHistory();
+                }
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/30 font-bold text-xs transition-all"
+            >
+              <Trash2 className="w-4 h-4" />
+              Clear All History
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Filter and Search Controls */}
@@ -105,11 +138,16 @@ export const History: React.FC = () => {
               <div key={item.id} className="p-6 hover:bg-slate-900/50 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-4">
                 
                 <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <span className="text-lg font-black text-white">{item.sentence}</span>
                     <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-[11px] font-extrabold">
                       {Math.round(item.confidence * 100)}% Confidence
                     </span>
+                    {item.source && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold uppercase tracking-wider">
+                        {item.source}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-4 text-xs text-slate-400">

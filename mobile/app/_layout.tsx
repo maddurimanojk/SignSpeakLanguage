@@ -3,12 +3,13 @@ if (typeof global.Buffer === 'undefined') {
   global.Buffer = Buffer;
 }
 
-import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { AppState, Text, TouchableOpacity, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../src/context/AuthContext';
+import { syncHistoryWithCloud } from '../src/services/api';
 
 class AppErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -60,6 +61,16 @@ class AppErrorBoundary extends React.Component<
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    void syncHistoryWithCloud();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void syncHistoryWithCloud();
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   return (
     <SafeAreaProvider>
       <AppErrorBoundary>

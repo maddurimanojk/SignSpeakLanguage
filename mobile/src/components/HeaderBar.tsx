@@ -70,7 +70,7 @@ export const HeaderBar: React.FC<Props> = ({ title, showBack = false, isBackendC
     : !hasInternet
     ? 'Net OFF · Offline'
     : liveConnected
-    ? 'Net ON · Online'
+    ? 'Wireless · Synced'
     : 'Net ON · Reconnect';
 
   return (

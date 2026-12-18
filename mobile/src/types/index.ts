@@ -59,6 +59,9 @@ export interface TranslationHistoryItem {
   confidence: number;
   durationSeconds: number;
   signCount: number;
+  source?: string;
+  updatedAt?: string;
+  status?: string;
 }
 
 export type CommunicationMethod = 'Traditional Gesture' | 'Written Communication' | 'AI SignSpeak';

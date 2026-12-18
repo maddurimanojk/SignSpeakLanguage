@@ -3,9 +3,12 @@ import { TranslationHistoryItem, ResearchTrial, ResearchAnalytics, AppSettings, 
 
 const STORAGE_KEYS = {
   HISTORY: '@signspeak_history_v1',
+  HISTORY_DELETED: '@signspeak_history_deleted_v1',
   RESEARCH_TRIALS: '@signspeak_research_trials_v1',
   SETTINGS: '@signspeak_settings_v1',
 };
+
+export const SHARED_SYNC_ROOM = 'signspeak-shared';
 
 export const DEFAULT_ONLINE_URL = (
   process.env.EXPO_PUBLIC_API_URL || 'https://sign-speak-language.vercel.app/api'
@@ -42,6 +45,36 @@ export const defaultSettings: AppSettings = {
 };
 
 // --- TRANSLATION HISTORY STORAGE ---
+export const getDeletedHistoryIds = async (): Promise<string[]> => {
+  try {
+    const json = await AsyncStorage.getItem(STORAGE_KEYS.HISTORY_DELETED);
+    const parsed = json ? JSON.parse(json) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+export const saveDeletedHistoryIds = async (ids: string[]): Promise<void> => {
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.HISTORY_DELETED, JSON.stringify(ids.slice(-500)));
+  } catch {}
+};
+
+export const saveMergedTranslationHistory = async (
+  records: TranslationHistoryItem[],
+  deletedIds?: string[]
+): Promise<void> => {
+  try {
+    await AsyncStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(records));
+    if (Array.isArray(deletedIds)) {
+      await saveDeletedHistoryIds(deletedIds);
+    }
+  } catch (e) {
+    console.error('Error saving merged history:', e);
+  }
+};
+
 export const getTranslationHistory = async (): Promise<TranslationHistoryItem[]> => {
   try {
     const json = await AsyncStorage.getItem(STORAGE_KEYS.HISTORY);
@@ -52,11 +85,17 @@ export const getTranslationHistory = async (): Promise<TranslationHistoryItem[]>
   }
 };
 
-export const saveTranslationItem = async (item: Omit<TranslationHistoryItem, 'id'>): Promise<TranslationHistoryItem> => {
+export const saveTranslationItem = async (
+  item: Omit<TranslationHistoryItem, 'id'>
+): Promise<TranslationHistoryItem> => {
   const history = await getTranslationHistory();
+  const now = new Date().toISOString();
   const newItem: TranslationHistoryItem = {
     ...item,
     id: 'hist_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    source: item.source || 'mobile',
+    updatedAt: item.updatedAt || now,
+    status: item.status || 'Completed',
   };
   const updated = [newItem, ...history];
   await AsyncStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updated));
@@ -67,10 +106,17 @@ export const deleteTranslationItem = async (id: string): Promise<TranslationHist
   const history = await getTranslationHistory();
   const updated = history.filter((h) => h.id !== id);
   await AsyncStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updated));
+  const deleted = await getDeletedHistoryIds();
+  await saveDeletedHistoryIds(Array.from(new Set([...deleted, id])));
   return updated;
 };
 
 export const clearAllTranslationHistory = async (): Promise<void> => {
+  const history = await getTranslationHistory();
+  const deleted = await getDeletedHistoryIds();
+  await saveDeletedHistoryIds(
+    Array.from(new Set([...deleted, ...history.map((h) => h.id)]))
+  );
   await AsyncStorage.removeItem(STORAGE_KEYS.HISTORY);
 };
 

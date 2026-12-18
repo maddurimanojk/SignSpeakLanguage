@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from app.utils.config import settings
-from app.routes import health, prediction, feedback, session, camera
+from app.routes import health, prediction, feedback, session, camera, history
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -45,6 +45,7 @@ app.include_router(prediction.router, tags=["AI Inference"])
 app.include_router(feedback.router, tags=["Research Feedback"])
 app.include_router(session.router, tags=["User Session"])
 app.include_router(camera.router, tags=["Wireless Camera Bridge"])
+app.include_router(history.router, tags=["Wireless History Sync"])
 
 WEB_DIST_DIR = Path(__file__).resolve().parents[2] / "web" / "dist"
 WEB_ASSETS_DIR = WEB_DIST_DIR / "assets"

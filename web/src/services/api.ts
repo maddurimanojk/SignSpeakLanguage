@@ -1,4 +1,13 @@
-import { BackendHealthResponse, PredictionResponse } from '../types';
+import { BackendHealthResponse, PredictionResponse, TranslationRecord } from '../types';
+
+export const SHARED_SYNC_ROOM = 'signspeak-shared';
+
+export function detectWebSource(): 'localhost' | 'vercel' {
+  if (typeof window !== 'undefined' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.origin)) {
+    return 'localhost';
+  }
+  return 'vercel';
+}
 
 export const LOCALHOST_BACKEND_URL = 'http://127.0.0.1:8000';
 const ACTIVE_TUNNEL_URL = 'https://sign-speak-language.vercel.app/api';
@@ -316,4 +325,124 @@ export async function fetchDatasetSamplePrediction(
   return fetchJsonWithTimeout<
     PredictionResponse & { expected_sign?: string; sample_file?: string; total_samples?: number }
   >(`${targetUrl}/samples/sequence/${index}`, { method: 'GET' }, 3200);
+}
+
+export interface CloudHistorySyncResponse {
+  status: string;
+  synced?: boolean;
+  room: string;
+  storage_mode: string;
+  count: number;
+  records: TranslationRecord[];
+  deletedIds?: string[];
+  updated_at: string;
+}
+
+export interface LiveManifestResponse {
+  status: string;
+  version: string;
+  appRevision: number;
+  syncSource: string;
+  cloudUrl: string;
+  expoUrl?: string;
+  apkDownloadUrl?: string;
+  message?: string;
+  updatedAt: string;
+}
+
+function getSyncTargets(): string[] {
+  const targets = [ONLINE_BACKEND_URL];
+  if (detectWebSource() === 'localhost') {
+    targets.push(LOCALHOST_BACKEND_URL);
+  }
+  return Array.from(new Set(targets));
+}
+
+export async function syncHistoryWithCloud(
+  localRecords: TranslationRecord[],
+  deletedIds: string[] = []
+): Promise<CloudHistorySyncResponse | null> {
+  if (!isInternetOnline()) return null;
+  const source = detectWebSource();
+  const payload = {
+    room: SHARED_SYNC_ROOM,
+    source,
+    records: localRecords.map((r) => ({ ...r, source: r.source || source })),
+    deletedIds,
+  };
+
+  let primaryResult: CloudHistorySyncResponse | null = null;
+  for (const base of getSyncTargets()) {
+    const res = await fetchJsonWithTimeout<CloudHistorySyncResponse>(
+      `${base}/history`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+      4500
+    );
+    if (res && res.status === 'ok' && !primaryResult) {
+      primaryResult = res;
+    }
+  }
+  return primaryResult;
+}
+
+export async function pushSingleHistoryToCloud(
+  record: TranslationRecord
+): Promise<CloudHistorySyncResponse | null> {
+  if (!isInternetOnline()) return null;
+  const source = record.source || detectWebSource();
+  let primaryResult: CloudHistorySyncResponse | null = null;
+  for (const base of getSyncTargets()) {
+    const res = await fetchJsonWithTimeout<CloudHistorySyncResponse>(
+      `${base}/history`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          room: SHARED_SYNC_ROOM,
+          source,
+          record: { ...record, source },
+        }),
+      },
+      4000
+    );
+    if (res && res.status === 'ok' && !primaryResult) {
+      primaryResult = res;
+    }
+  }
+  return primaryResult;
+}
+
+export async function deleteHistoryInCloud(
+  id?: string,
+  clearAll = false
+): Promise<CloudHistorySyncResponse | null> {
+  if (!isInternetOnline()) return null;
+  const query = clearAll
+    ? `room=${SHARED_SYNC_ROOM}&all=true`
+    : `room=${SHARED_SYNC_ROOM}&id=${encodeURIComponent(id || '')}`;
+  let primaryResult: CloudHistorySyncResponse | null = null;
+  for (const base of getSyncTargets()) {
+    const res = await fetchJsonWithTimeout<CloudHistorySyncResponse>(
+      `${base}/history?${query}`,
+      { method: 'DELETE' },
+      4000
+    );
+    if (res && res.status === 'ok' && !primaryResult) {
+      primaryResult = res;
+    }
+  }
+  return primaryResult;
+}
+
+export async function fetchLiveManifest(): Promise<LiveManifestResponse | null> {
+  if (!isInternetOnline()) return null;
+  return fetchJsonWithTimeout<LiveManifestResponse>(
+    `${ONLINE_BACKEND_URL}/manifest`,
+    { method: 'GET' },
+    3500
+  );
 }

@@ -1,7 +1,19 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User, TranslationRecord, UserSettings } from '../types';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { User, TranslationRecord, UserSettings, WirelessSyncState } from '../types';
 import { supabase, isSupabaseConfigured } from '../services/supabase';
-import { setBackendUrl, sanitizeBackendUrl, LOCALHOST_BACKEND_URL, ONLINE_BACKEND_URL, isLocalBackendUrl } from '../services/api';
+import {
+  setBackendUrl,
+  sanitizeBackendUrl,
+  LOCALHOST_BACKEND_URL,
+  ONLINE_BACKEND_URL,
+  isLocalBackendUrl,
+  detectWebSource,
+  isInternetOnline,
+  syncHistoryWithCloud,
+  pushSingleHistoryToCloud,
+  deleteHistoryInCloud,
+  fetchLiveManifest,
+} from '../services/api';
 
 interface AuthContextType {
   user: User | null;
@@ -17,6 +29,8 @@ interface AuthContextType {
   addTranslationRecord: (record: Omit<TranslationRecord, 'id' | 'userId'>) => Promise<TranslationRecord>;
   deleteTranslationRecord: (id: string) => Promise<void>;
   clearUserHistory: () => Promise<void>;
+  syncState: WirelessSyncState;
+  syncHistoryNow: () => Promise<void>;
 }
 
 const defaultBackendUrl = ONLINE_BACKEND_URL;
@@ -43,6 +57,72 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [settings, setSettings] = useState<UserSettings>(defaultSettings);
   const [userHistory, setUserHistory] = useState<TranslationRecord[]>([]);
+  const [syncState, setSyncState] = useState<WirelessSyncState>({
+    status: isInternetOnline() ? 'syncing' : 'offline',
+    lastSyncedAt: null,
+    storageMode: 'local',
+    appRevision: 17,
+    manifestMessage: 'Connecting wireless sync...',
+  });
+  const syncInFlightRef = useRef(false);
+
+  const readLocalStorageHistory = (): TranslationRecord[] => {
+    try {
+      const raw = localStorage.getItem('signspeak_history_records') || '[]';
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const readDeletedTombstones = (): string[] => {
+    try {
+      const raw = localStorage.getItem('signspeak_history_deleted_ids') || '[]';
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const syncHistoryNow = useCallback(async () => {
+    if (syncInFlightRef.current) return;
+    if (!isInternetOnline()) {
+      setSyncState((prev) => ({ ...prev, status: 'offline' }));
+      return;
+    }
+    syncInFlightRef.current = true;
+    try {
+      const localAll = readLocalStorageHistory();
+      const deletedIds = readDeletedTombstones();
+      const [cloudRes, manifestRes] = await Promise.all([
+        syncHistoryWithCloud(localAll, deletedIds),
+        fetchLiveManifest(),
+      ]);
+
+      if (cloudRes && Array.isArray(cloudRes.records)) {
+        localStorage.setItem('signspeak_history_records', JSON.stringify(cloudRes.records));
+        if (Array.isArray(cloudRes.deletedIds)) {
+          localStorage.setItem('signspeak_history_deleted_ids', JSON.stringify(cloudRes.deletedIds));
+        }
+        setUserHistory(cloudRes.records);
+        setSyncState((prev) => ({
+          status: 'synced',
+          lastSyncedAt: cloudRes.updated_at || new Date().toISOString(),
+          storageMode: cloudRes.storage_mode || 'vercel_blob',
+          appRevision: manifestRes?.appRevision ?? prev.appRevision,
+          manifestMessage: manifestRes?.message || 'Wireless Cloud Sync Active',
+        }));
+      } else {
+        setSyncState((prev) => ({ ...prev, status: 'offline' }));
+      }
+    } catch {
+      setSyncState((prev) => ({ ...prev, status: 'offline' }));
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  }, []);
 
   useEffect(() => {
     const savedSettings = localStorage.getItem('signspeak_user_settings');
@@ -82,7 +162,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(u);
           loadSupabaseHistory(u.id);
         } else {
-          loadLocalHistory('local_guest');
+          loadLocalHistory();
         }
         setIsLoading(false);
       });
@@ -99,7 +179,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           loadSupabaseHistory(u.id);
         } else {
           setUser(null);
-          loadLocalHistory('local_guest');
+          loadLocalHistory();
         }
         setIsLoading(false);
       });
@@ -112,17 +192,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const parsed: User = JSON.parse(savedSessionUser);
           setUser(parsed);
-          loadLocalHistory(parsed.id);
         } catch (e) {
           localStorage.removeItem('signspeak_session_user');
-          loadLocalHistory('local_guest');
         }
-      } else {
-        loadLocalHistory('local_guest');
       }
+      loadLocalHistory();
       setIsLoading(false);
     }
   }, []);
+
+  // Periodic wireless sync across Localhost, Vercel, and Expo Go / APK
+  useEffect(() => {
+    syncHistoryNow();
+    const timer = window.setInterval(() => {
+      syncHistoryNow();
+    }, 6000);
+    const onFocusOrOnline = () => {
+      syncHistoryNow();
+    };
+    window.addEventListener('online', onFocusOrOnline);
+    window.addEventListener('focus', onFocusOrOnline);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', onFocusOrOnline);
+      window.removeEventListener('focus', onFocusOrOnline);
+    };
+  }, [syncHistoryNow]);
 
   // Apply global accessibility preferences to <html>
   useEffect(() => {
@@ -160,14 +255,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const loadLocalHistory = (userId: string) => {
-    const raw = localStorage.getItem('signspeak_history_records') || '[]';
-    try {
-      const all: TranslationRecord[] = JSON.parse(raw);
-      setUserHistory(all.filter((r) => r.userId === userId));
-    } catch (e) {
-      setUserHistory([]);
-    }
+  const loadLocalHistory = () => {
+    const all = readLocalStorageHistory();
+    setUserHistory(all);
   };
 
   const login = async (email: string, pass: string): Promise<{ success: boolean; error?: string }> => {
@@ -220,7 +310,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setUser(sessionUser);
       localStorage.setItem('signspeak_session_user', JSON.stringify(sessionUser));
-      loadLocalHistory(sessionUser.id);
+      loadLocalHistory();
       setIsLoading(false);
       return { success: true };
     }
@@ -282,7 +372,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setUser(sessionUser);
       localStorage.setItem('signspeak_session_user', JSON.stringify(sessionUser));
-      loadLocalHistory(sessionUser.id);
+      loadLocalHistory();
       setIsLoading(false);
       return { success: true };
     }
@@ -293,8 +383,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await supabase.auth.signOut();
     }
     setUser(null);
-    setUserHistory([]);
     localStorage.removeItem('signspeak_session_user');
+    loadLocalHistory();
   };
 
   const updateProfile = (fullName: string, email: string) => {
@@ -356,14 +446,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ...record,
       id: 'rec_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
       userId: activeUserId,
+      source: record.source || detectWebSource(),
+      updatedAt: new Date().toISOString(),
     };
 
-    const raw = localStorage.getItem('signspeak_history_records') || '[]';
-    const all: TranslationRecord[] = JSON.parse(raw);
+    const all = readLocalStorageHistory();
     const updatedAll = [newRecord, ...all];
     localStorage.setItem('signspeak_history_records', JSON.stringify(updatedAll));
 
     setUserHistory((prev) => [newRecord, ...prev]);
+
+    void pushSingleHistoryToCloud(newRecord).then((res) => {
+      if (res && Array.isArray(res.records)) {
+        localStorage.setItem('signspeak_history_records', JSON.stringify(res.records));
+        setUserHistory(res.records);
+        setSyncState((prev) => ({
+          ...prev,
+          status: 'synced',
+          lastSyncedAt: res.updated_at || new Date().toISOString(),
+          storageMode: res.storage_mode || prev.storageMode,
+        }));
+      }
+    });
+
     return newRecord;
   };
 
@@ -371,21 +476,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (user && isSupabaseConfigured() && supabase) {
       await supabase.from('translations').delete().eq('id', id).eq('user_id', user.id);
     }
-    const raw = localStorage.getItem('signspeak_history_records') || '[]';
-    const all: TranslationRecord[] = JSON.parse(raw);
+    const all = readLocalStorageHistory();
     localStorage.setItem('signspeak_history_records', JSON.stringify(all.filter((r) => r.id !== id)));
+    const deleted = Array.from(new Set([...readDeletedTombstones(), id])).slice(-500);
+    localStorage.setItem('signspeak_history_deleted_ids', JSON.stringify(deleted));
     setUserHistory((prev) => prev.filter((r) => r.id !== id));
+
+    void deleteHistoryInCloud(id, false).then((res) => {
+      if (res) {
+        setSyncState((prev) => ({
+          ...prev,
+          status: 'synced',
+          lastSyncedAt: res.updated_at || new Date().toISOString(),
+        }));
+      }
+    });
   };
 
   const clearUserHistory = async () => {
-    const activeUserId = user?.id || 'local_guest';
     if (user && isSupabaseConfigured() && supabase) {
       await supabase.from('translations').delete().eq('user_id', user.id);
     }
-    const raw = localStorage.getItem('signspeak_history_records') || '[]';
-    const all: TranslationRecord[] = JSON.parse(raw);
-    localStorage.setItem('signspeak_history_records', JSON.stringify(all.filter((r) => r.userId !== activeUserId)));
+    const all = readLocalStorageHistory();
+    const deleted = Array.from(
+      new Set([...readDeletedTombstones(), ...all.map((r) => r.id)])
+    ).slice(-500);
+    localStorage.setItem('signspeak_history_deleted_ids', JSON.stringify(deleted));
+    localStorage.setItem('signspeak_history_records', JSON.stringify([]));
     setUserHistory([]);
+
+    void deleteHistoryInCloud(undefined, true).then((res) => {
+      if (res) {
+        setSyncState((prev) => ({
+          ...prev,
+          status: 'synced',
+          lastSyncedAt: res.updated_at || new Date().toISOString(),
+        }));
+      }
+    });
   };
 
   return (
@@ -404,6 +532,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         addTranslationRecord,
         deleteTranslationRecord,
         clearUserHistory,
+        syncState,
+        syncHistoryNow,
       }}
     >
       {children}

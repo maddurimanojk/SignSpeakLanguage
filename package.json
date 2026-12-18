@@ -9,9 +9,13 @@
     "start:backend": "cd backend && venv\\Scripts\\uvicorn app.main:app --reload",
     "start:web": "npm --prefix web run dev",
     "build:web": "npm --prefix web run build",
-    "start:all": "powershell -ExecutionPolicy Bypass -File start_all.ps1"
+    "start:all": "powershell -ExecutionPolicy Bypass -File start_all.ps1",
+    "usb:connect": "powershell -ExecutionPolicy Bypass -File scripts/usb-connect.ps1",
+    "sync:all": "powershell -ExecutionPolicy Bypass -File scripts/sync-all.ps1",
+    "sync:watch": "powershell -ExecutionPolicy Bypass -File scripts/sync-all.ps1 -Watch"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
     "jpeg-js": "^0.4.4"
   }
 }

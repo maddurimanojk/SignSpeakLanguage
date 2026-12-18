@@ -8,7 +8,12 @@ import { PredictionBadge } from '../../src/components/PredictionBadge';
 import { SentenceDisplay } from '../../src/components/SentenceDisplay';
 import { colors, spacing, borderRadius } from '../../src/theme';
 import { PredictionResponse, SignCategory } from '../../src/types';
-import { predictIsl154Image, checkBackendHealth, resetBackgroundBaseline } from '../../src/services/api';
+import {
+  predictIsl154Image,
+  checkBackendHealth,
+  resetBackgroundBaseline,
+  pushMobileHistoryItemToCloud,
+} from '../../src/services/api';
 import { matchIsl154OnDeviceFromLandmarks } from '../../src/services/onDeviceVision';
 import { TemporalDebouncer, SentenceBuilder } from '../../src/services/temporal';
 import { speakSentence, stopSpeech } from '../../src/services/tts';
@@ -259,13 +264,15 @@ export default function TranslateScreen() {
     });
 
     const durationSeconds = Math.max(1, Math.round((Date.now() - translationStartTimeRef.current) / 1000));
-    await saveTranslationItem({
-      dateTime: new Date().toLocaleString(),
+    const saved = await saveTranslationItem({
+      dateTime: new Date().toISOString(),
       sentence,
       confidence: prediction?.confidence || 0.88,
       durationSeconds,
       signCount: words.length,
+      source: 'mobile',
     });
+    void pushMobileHistoryItemToCloud(saved);
   };
 
   const handleClear = () => {

@@ -38,6 +38,16 @@ export interface TranslationRecord {
   durationSeconds: number;
   signCount: number;
   status: 'Completed' | 'Processing' | 'Failed';
+  source?: 'localhost' | 'vercel' | 'mobile' | string;
+  updatedAt?: string;
+}
+
+export interface WirelessSyncState {
+  status: 'synced' | 'syncing' | 'offline';
+  lastSyncedAt: string | null;
+  storageMode: string;
+  appRevision: number;
+  manifestMessage: string;
 }
 
 export interface BackendHealthResponse {

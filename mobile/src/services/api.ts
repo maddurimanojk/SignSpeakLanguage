@@ -1,9 +1,13 @@
-import { PredictionResponse } from '../types';
+import { PredictionResponse, TranslationHistoryItem } from '../types';
 import { analyzeCameraFrameOnDevice, resetBackgroundBaseline } from './onDeviceVision';
 import {
   DEFAULT_ONLINE_URL,
   LAN_BACKEND_URL,
+  SHARED_SYNC_ROOM,
   getAppSettings,
+  getDeletedHistoryIds,
+  getTranslationHistory,
+  saveMergedTranslationHistory,
   sanitizeMobileBackendUrl,
   saveAppSettings,
 } from './storage';
@@ -194,6 +198,149 @@ const SIGNS_LIST = [
   'NAME', 'STOP', 'COME', 'GO', 'I', 'YOU', 'WE', 'WHAT',
   'WHERE', 'HOW', 'WELCOME', 'GOOD MORNING', 'GOOD NIGHT'
 ];
+
+export const syncHistoryWithCloud = async (
+  overrideRecords?: TranslationHistoryItem[]
+): Promise<{
+  synced: boolean;
+  records: TranslationHistoryItem[];
+  storageMode: string;
+  updatedAt: string | null;
+  appRevision: number;
+  manifestMessage: string;
+}> => {
+  const localRecords = overrideRecords ?? (await getTranslationHistory());
+  const deletedIds = await getDeletedHistoryIds();
+  const payload = {
+    room: SHARED_SYNC_ROOM,
+    source: 'mobile',
+    records: localRecords.map((r) => ({ ...r, source: r.source || 'mobile' })),
+    deletedIds,
+  };
+
+  // Try Cloud Vercel first (wireless Wi-Fi/5G), and also localhost (via USB-C adb reverse tcp:8000)
+  const syncEndpoints = Array.from(
+    new Set([DEFAULT_ONLINE_URL, 'http://127.0.0.1:8000'])
+  );
+
+  let syncedRecords: TranslationHistoryItem[] | null = null;
+  let storageMode = 'offline';
+  let updatedAt: string | null = null;
+
+  for (const base of syncEndpoints) {
+    try {
+      const controller = new AbortController();
+      const timeoutMs = base.includes('127.0.0.1') ? 1000 : 4200;
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      const res = await fetch(`${base}/history`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      clearTimeout(id);
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.status === 'ok' && Array.isArray(json.records)) {
+          await saveMergedTranslationHistory(json.records, json.deletedIds);
+          if (!syncedRecords) {
+            syncedRecords = json.records;
+            storageMode = json.storage_mode || (base.includes('127.0.0.1') ? 'usb_localhost' : 'vercel_blob');
+            updatedAt = json.updated_at || new Date().toISOString();
+          }
+        }
+      }
+    } catch {
+      // Try next wireless/USB target
+    }
+  }
+
+  let appRevision = 17;
+  let manifestMessage = syncedRecords ? 'Wireless Auto-Sync Connected' : 'Offline Mode';
+  if (syncedRecords) {
+    try {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), 2500);
+      const mRes = await fetch(`${DEFAULT_ONLINE_URL}/manifest`, { signal: controller.signal });
+      clearTimeout(id);
+      if (mRes.ok) {
+        const mJson = await mRes.json();
+        if (typeof mJson?.appRevision === 'number') appRevision = mJson.appRevision;
+        if (mJson?.message) manifestMessage = mJson.message;
+      }
+    } catch {}
+  }
+
+  if (syncedRecords) {
+    cachedIsConnected = true;
+    cachedHasInternet = true;
+    return {
+      synced: true,
+      records: syncedRecords,
+      storageMode,
+      updatedAt,
+      appRevision,
+      manifestMessage,
+    };
+  }
+
+  return {
+    synced: false,
+    records: localRecords,
+    storageMode: 'offline_local',
+    updatedAt: null,
+    appRevision,
+    manifestMessage,
+  };
+};
+
+export const pushMobileHistoryItemToCloud = async (item: TranslationHistoryItem): Promise<void> => {
+  const targets = Array.from(new Set([DEFAULT_ONLINE_URL, 'http://127.0.0.1:8000']));
+  await Promise.allSettled(
+    targets.map(async (base) => {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), base.includes('127.0.0.1') ? 1000 : 3500);
+      try {
+        await fetch(`${base}/history`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            room: SHARED_SYNC_ROOM,
+            source: 'mobile',
+            record: { ...item, source: item.source || 'mobile' },
+          }),
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(id);
+      }
+    })
+  );
+};
+
+export const deleteMobileHistoryInCloud = async (
+  recordId?: string,
+  clearAll = false
+): Promise<void> => {
+  const targets = Array.from(new Set([DEFAULT_ONLINE_URL, 'http://127.0.0.1:8000']));
+  const query = clearAll
+    ? `room=${SHARED_SYNC_ROOM}&all=true`
+    : `room=${SHARED_SYNC_ROOM}&id=${encodeURIComponent(recordId || '')}`;
+  await Promise.allSettled(
+    targets.map(async (base) => {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), base.includes('127.0.0.1') ? 1000 : 3500);
+      try {
+        await fetch(`${base}/history?${query}`, {
+          method: 'DELETE',
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(id);
+      }
+    })
+  );
+};
 
 function generateFallbackClientPrediction(landmarks: number[]): PredictionResponse {
   if (!landmarks || landmarks.length === 0) {

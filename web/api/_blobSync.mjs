@@ -17,7 +17,6 @@ export async function readJsonState(pathname, fallbackValue) {
         }
       }
     } catch (err) {
-      // Missing blob or transient error falls back cleanly
       if (err?.name !== 'BlobNotFoundError') {
         console.warn('[BlobSync] read error:', err?.message || err);
       }
